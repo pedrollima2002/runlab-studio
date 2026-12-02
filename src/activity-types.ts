@@ -24,6 +24,8 @@ export type ActivityPosition = {
   longitude: number
 }
 
+export type ActivityTimerEvent = { timestamp: string; running: boolean }
+
 export type ActivitySample = {
   timestamp: string
   segmentId?: string
@@ -35,6 +37,8 @@ export type ActivitySample = {
 }
 
 export type ActivityLap = {
+  intensity?: string
+  intensitySource?: 'workout' | 'lap'
   startedAt: string | null
   endedAt: string | null
   distanceMeters: number | null
@@ -65,6 +69,7 @@ export type NormalizedActivity = {
   }
   paceTimeBasis: 'timer' | 'elapsed' | null
   samples: ActivitySample[]
+  timerEvents?: ActivityTimerEvent[]
   laps: ActivityLap[]
   warnings: string[]
 }
@@ -97,6 +102,7 @@ export type ActivityCandidate = {
     segmentId?: string
   }>
   laps?: ActivityLap[]
+  timerEvents?: ActivityTimerEvent[]
   availableFields?: string[]
   warnings?: string[]
 }

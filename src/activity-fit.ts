@@ -147,6 +147,7 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
   if (ascent !== null) availableFields.push('subida acumulada')
   if (descent !== null) availableFields.push('descida acumulada')
   if (records.some((record) => fitPosition(record))) availableFields.push('GPS')
+  if (records.some(record => finiteNonNegative(record.enhanced_speed ?? record.speed))) availableFields.push('velocidade')
   if (records.some((record) => record.altitude !== undefined || record.enhanced_altitude !== undefined)) availableFields.push('altitude')
   if (selectedLaps.length > 0) availableFields.push('voltas originais')
   if (events.some((event) => event.event === 'timer')) availableFields.push('eventos do cronômetro')
@@ -154,8 +155,16 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
     warnings.push('Eventos de pausa/retomada foram preservados, mas não são usados para inventar tempo em movimento.')
   }
 
+  const steps = new Map<number, string>()
+  // Without a session-level association, workout steps are ambiguous in multisession FIT.
+  for (const step of sessions.length <= 1 ? parsed.messages?.workout_step ?? [] : []) {
+    if (step.message_index && typeof step.intensity === 'string') steps.set(step.message_index.value, step.intensity)
+  }
   const laps: ActivityLap[] = selectedLaps.map((typedLap) => {
+    const step = typedLap.wkt_step_index ? steps.get(typedLap.wkt_step_index.value) : undefined
+    const intensity = step ?? typedLap.intensity
     return {
+      ...(typeof intensity === 'string' ? { intensity, intensitySource: step ? 'workout' : 'lap' } : {}),
       startedAt: typedLap.start_time instanceof Date ? typedLap.start_time.toISOString() : null,
       endedAt: typedLap.timestamp instanceof Date ? typedLap.timestamp.toISOString() : null,
       distanceMeters: finite(typedLap.total_distance) && typedLap.total_distance >= 0 ? typedLap.total_distance : null,
@@ -187,6 +196,12 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
       position: fitPosition(record),
     }] : []),
     laps,
+    timerEvents: events.flatMap((event) => {
+      const type = event.event_type
+      if (event.event !== 'timer' || !event.timestamp || !Number.isFinite(event.timestamp.getTime())) return []
+      if (type !== 'start' && type !== 'stop' && type !== 'stop_all' && type !== 'stop_disable' && type !== 'stop_disable_all') return []
+      return [{ timestamp: event.timestamp.toISOString(), running: type === 'start' }]
+    }),
     availableFields,
     warnings,
   })

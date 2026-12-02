@@ -78,6 +78,16 @@ O estado temporário vive apenas na memória do aplicativo e sobrevive à navega
 
 Métricas importadas começam protegidas e identificadas pela origem FIT/TCX. Título, template, cores, organização, visibilidade, fotografia e exportação continuam disponíveis. Para alterar distância, tempo, FC, subida ou data, o usuário precisa habilitar explicitamente a edição manual; os valores originais permanecem guardados e podem ser restaurados. Ausências continuam vazias, nunca viram zero, e tempo em movimento não é transferido sem uma métrica independente.
 
+### Gráficos, parciais e estímulos fortes
+
+Análises reutiliza as amostras normalizadas em metros e segundos. O gráfico de ritmo usa velocidade registrada ou a variação da distância entre timestamps. Pausas conhecidas, registros estacionários e lacunas interrompem a curva de ritmo. A curva de FC usa amostras em bpm. Toque no gráfico ou mova o cursor pelo teclado para consultar o valor, o instante e a origem. A redução de densidade preserva extremos sem suavizar as medições.
+
+As parciais interpolam cruzamentos de quilômetros entre pontos adjacentes cobertos e identificam uma eventual fração final registrada. Usam tempo decorrido, inclusive pausas cobertas, e descartam lacunas maiores que 60 s, distâncias regressivas ou saltos incompatíveis. A distância do resumo pode exceder a cobertura das parciais. FC média por trecho é uma integral trapezoidal das amostras, com pelo menos dois pares e 80% de cobertura.
+
+Em **Estímulos fortes**, revise as sugestões vindas de etapas/vinculações FIT, voltas com recuperação marcada ou alternância sustentada de velocidade relativa. A heurística exige pelo menos dois esforços de 20 s intercalados por recuperação de 15 s, amostragem de até 15 s e contraste de velocidade de pelo menos 25%. Treinos contínuos, arquivos esparsos e padrões ambíguos podem ficar sem sugestões. Marque ou desmarque voltas, adicione trechos informando início e fim em segundos decorridos, ajuste os limites ou restaure a seleção inicial. Sobreposições e lacunas inválidas são recusadas.
+
+Os totais dos tiros somam apenas as distâncias e tempos selecionados. O pace combinado divide o tempo total pela distância total em km. A FC média usa a cobertura temporal e a máxima usa os pares cobertos. **Criar figurinha dos tiros** transfere os totais com um título específico para o mesmo Estúdio e deixa o percurso do treino inteiro oculto. A análise acontece no dispositivo. O Estúdio só conserva os totais na sessão, e o rascunho opt-in grava os dados da figurinha.
+
 ### Trajeto GPS no Estúdio
 
 FIT usa os graus já entregues por `fit-file-parser`; uma conversão defensiva de semicircles (`valor × 180 / 2³¹`) só ocorre quando o número ainda está fora do intervalo geográfico. TCX preserva cada `Track` de cada volta como segmento independente. Latitude/longitude finitas, inclusive zero, são aceitas dentro de ±90/±180; posições ausentes ou inválidas, duplicatas e saltos implausíveis não viram conexões enganosas.
