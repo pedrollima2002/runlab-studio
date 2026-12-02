@@ -445,3 +445,66 @@ A figurinha usa a mesma edição e exportação de antes. O adaptador insere som
 | T60 | Aprovado | 150 testes, lint e build aprovados. |
 
 No Chromium, gráfico, seleção manual e criação da figurinha foram exercitados com toque em 360, 390, 768 e 1280 px sem rolagem horizontal da página. As dimensões e a fidelidade dos PNGs foram verificadas localmente. O aceite em Android/iOS físicos e a validação com arquivos de relógios variados ficam pendentes. Etapas 5 e 6 seguem no planejamento.
+
+## Correção do Prompt 11.1 — FIT sem distância por registro
+
+O PR #10 estava aberto na branch `codex/etapa-4b-analises-intervalados` e a linha de base passou com 150 testes. O parser FIT já extraía timestamp, velocidade, GPS e FC. A série eventualmente desenhava ritmo a partir da velocidade, mas a heurística descartava os trechos sem extremos de distância e a interface ocultava a seleção manual pelo mesmo motivo. O FIT pessoal não estava disponível neste workspace. A estrutura relatada foi reproduzida em um FIT binário sintético, sem coordenadas pessoais.
+
+Para cada par de amostras a análise prioriza distância cumulativa válida, deslocamento por Haversine e integração trapezoidal de velocidades válidas. Os valores derivados têm origem explícita, excluem estimativas sobre pausas, mudanças de segmento, saltos incompatíveis ou lacunas de mais de 15 s, e não são ajustados ao total da sessão. Coordenadas zero são válidas. Seleções com cobertura de tempo e sem cobertura de distância mantêm tempo e FC quando disponível. A figurinha exige distância positiva e ritmo e identifica distância estimada.
+
+A detecção prioriza marcações FIT e voltas com recuperação marcada. A série temporal usa mediana local de até 4 s por lado, quantis 35/88, limiares adaptativos diferentes na entrada e saída, e ignora oscilações isoladas de até 6 s. Sugestões exigem repetição de esforços de pelo menos 20 s e recuperação de pelo menos 15 s. Ritmos muito próximos, esforços breves, pausas ou lacunas no meio dos blocos podem reduzir as sugestões. Os limites são revisáveis em mm:ss, segundos, metros acumulados ou dois toques na linha do tempo, sem usar a distância oficial para preencher os trechos.
+
+| Caso | Resultado | Evidência |
+| --- | --- | --- |
+| T01 | Aprovado | Precedência do campo original. |
+| T02 | Aprovado | FIT binário sem record.distance. |
+| T03 | Aprovado | Deslocamento só com GPS. |
+| T04 | Aprovado | Integração só com velocidade. |
+| T05 | Aprovado | Sessão sem série disponível. |
+| T06 | Aprovado | Coordenada inválida descartada na normalização. |
+| T07 | Aprovado | Salto de GPS recusado. |
+| T08 | Aprovado | Timestamps duplicados consolidados. |
+| T09 | Aprovado | Lacuna temporal não interpolada. |
+| T10 | Aprovado | Distância da sessão mantida em 8.239 m. |
+| T11 | Aprovado | Dez esforços sintéticos com erro de até 4 s. |
+| T12 | Aprovado | Cinco esforços longos. |
+| T13 | Aprovado | Durações variadas. |
+| T14 | Aprovado | Recuperações de durações variadas. |
+| T15 | Aprovado | Recuperação longa entre blocos. |
+| T16 | Aprovado | Ritmo contínuo sem sugestões. |
+| T17 | Aprovado | Aquecimento progressivo sem sugestões. |
+| T18 | Aprovado | Picos isolados ignorados. |
+| T19 | Aprovado | FIT com uma única volta. |
+| T20 | Aprovado | Workout steps ausentes. |
+| T21 | Aprovado | Seleção por mm:ss. |
+| T22 | Aprovado | Seleção por metros. |
+| T23 | Aprovado | Seleção manual com uma volta FIT. |
+| T24 | Aprovado | Edição dos limites. |
+| T25 | Aprovado | Remoção na interface. |
+| T26 | Aprovado | Revisão da sugestão automática por remoção. |
+| T27 | Aprovado | Sobreposição recusada no motor. |
+| T28 | Aprovado | Duplicação recusada no motor. |
+| T29 | Aprovado | Restaurar retomou dez sugestões no Chromium. |
+| T30 | Aprovado | Seleção temporal disponível sem exigir distância; CTA requer métricas completas. |
+| T31 | Aprovado | Tempo do trecho medido. |
+| T32 | Aprovado | Distância estimada do trecho validada. |
+| T33 | Aprovado | Ritmo individual oriundo de tempo e distância. |
+| T34 | Aprovado | Pace ponderado validado na suíte existente. |
+| T35 | Aprovado | Recuperações fora dos totais validadas na suíte existente. |
+| T36 | Aprovado | Resumo FIT preservado após transferência. |
+| T37 | Aprovado | FC calculada na fixture sintética. |
+| T38 | Aprovado | Cobertura cardíaca insuficiente tratada. |
+| T39 | Aprovado | Clique abriu Estúdio com totais dos tiros. |
+| T40 | Aprovado | Pace e referência transferidos para o Estúdio. |
+| T41 | Aprovado | Template e cor preservados pela suíte de integração. |
+| T42 | Aprovado | Downloads PNG transparente, Story e Feed no Chromium. |
+| T43 | Aprovado | Composição e PNG comparados pixel a pixel com TCX sintético. |
+| T44 | Aprovado | Trajeto real e recorte exercitados no fluxo completo TCX. |
+| T45 | Aprovado | TCX importado na suíte e no navegador. |
+| T46 | Aprovado | FIT manteve regressões de subida e descida. |
+| T47 | Aprovado | Parciais no FIT sem distância e no TCX. |
+| T48 | Aprovado | Gráficos e unidades conferidos ao toque no TCX. |
+| T49 | Aprovado | Seleção por toque no Chromium em 360/390/768/1280 px. |
+| T50 | Aprovado | 154 testes, ESLint, TypeScript e Vite. |
+
+O navegador foi exercitado com fixtures sintéticas. O aceite em aparelho físico e os resultados do FIT pessoal do Zepp permanecem pendentes.

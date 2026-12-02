@@ -10,7 +10,7 @@ import { extractActivityRoute } from './route-geometry.ts'
 import { buildActivitySeries } from './activity-series.ts'
 import { ActivityCharts } from './activity-charts.tsx'
 import { IntervalPanel } from './interval-panel.tsx'
-import type { IntervalTotals } from './activity-intervals.ts'
+import type { ExportableIntervals } from './activity-intervals.ts'
 
 type ImportState =
   | { status: 'idle'; message: string }
@@ -97,7 +97,7 @@ function EmptyImporter({ inputRef, state, onFile }: {
   </section>
 }
 
-function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: (totals?: IntervalTotals) => void }) {
+function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: (totals?: ExportableIntervals) => void }) {
   const series = useMemo(() => buildActivitySeries(activity), [activity])
   const metrics = activity.metrics
   const transferable = canTransferActivityToStudio(activity)
@@ -184,7 +184,7 @@ export function Analyses() {
     setState({ status: 'idle', message: 'Atividade removida da memória. Você pode importar outro arquivo.' })
   }
 
-  function createSticker(activity: NormalizedActivity, intervals?: IntervalTotals) {
+  function createSticker(activity: NormalizedActivity, intervals?: ExportableIntervals) {
     if (!intervals && !canTransferActivityToStudio(activity)) return
     let hasStoredDraft = false
     try {

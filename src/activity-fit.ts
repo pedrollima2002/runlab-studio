@@ -147,6 +147,7 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
   if (ascent !== null) availableFields.push('subida acumulada')
   if (descent !== null) availableFields.push('descida acumulada')
   if (records.some((record) => fitPosition(record))) availableFields.push('GPS')
+  if (records.some(record => finiteNonNegative(record.enhanced_speed ?? record.speed))) availableFields.push('velocidade')
   if (records.some((record) => record.altitude !== undefined || record.enhanced_altitude !== undefined)) availableFields.push('altitude')
   if (selectedLaps.length > 0) availableFields.push('voltas originais')
   if (events.some((event) => event.event === 'timer')) availableFields.push('eventos do cronômetro')

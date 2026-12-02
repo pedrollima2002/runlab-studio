@@ -17,6 +17,7 @@ export type ActivityData = {
 
 export type ImportedActivityReference = {
   intervalRepetitions?: number
+  estimatedIntervalDistance?: boolean
   format: 'fit' | 'tcx'
   durationBasis: 'timer' | 'elapsed'
   distanceMeters: number
@@ -271,6 +272,7 @@ function isProvenance(value: unknown): value is ActivityProvenance {
     && isRecord(reference)
     && (reference.format === 'fit' || reference.format === 'tcx')
     && (reference.intervalRepetitions === undefined || (typeof reference.intervalRepetitions === 'number' && Number.isSafeInteger(reference.intervalRepetitions) && reference.intervalRepetitions > 0))
+    && (reference.estimatedIntervalDistance === undefined || typeof reference.estimatedIntervalDistance === 'boolean')
     && (reference.durationBasis === 'timer' || reference.durationBasis === 'elapsed')
     && typeof reference.distanceMeters === 'number' && Number.isFinite(reference.distanceMeters) && reference.distanceMeters > 0
     && typeof reference.durationSeconds === 'number' && Number.isFinite(reference.durationSeconds) && reference.durationSeconds > 0

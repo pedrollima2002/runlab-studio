@@ -173,7 +173,7 @@ export function Studio() {
       ? 'Tempo decorrido'
       : 'Tempo'
   const allMetrics: StickerMetric[] = [
-    { key: 'distance', label: isIntervals ? 'Distância dos tiros' : 'Distância', value: parsedDistance === null ? '—' : formatDistance(parsedDistance), unit: 'km' },
+    { key: 'distance', label: importedMetricsLocked && importedProvenance?.reference.estimatedIntervalDistance ? 'Distância est. dos tiros' : isIntervals ? 'Distância dos tiros' : 'Distância', value: parsedDistance === null ? '—' : formatDistance(parsedDistance), unit: 'km' },
     { key: 'duration', label: durationStickerLabel, value: parsedDuration === null ? '—' : activity.duration.trim(), unit: '' },
     { key: 'pace', label: 'Ritmo médio', value: pace, unit: 'min/km' },
     ...(heartRate && heartRateValid ? [{ key: 'heartRate' as const, label: 'FC média', value: heartRate, unit: 'bpm' }] : []),

@@ -1,7 +1,13 @@
-import type { NormalizedActivity } from './activity-types.ts'
+import type { ActivitySample, NormalizedActivity } from './activity-types.ts'
+import { haversineMeters } from './route-geometry.ts'
 
 export const MAX_SAMPLE_GAP = 60
 const MAX_SPEED = 12
+const MAX_ESTIMATE_GAP = 15
+export type DistanceSource = 'record' | 'gps' | 'speed'
+export const distanceSourceLabel: Record<DistanceSource, string> = {
+  record: 'distância dos registros', gps: 'estimativa por GPS', speed: 'estimativa por velocidade integrada',
+}
 export type ChartPoint = { seconds: number; value: number; segment: number; source?: 'speed' | 'distance' }
 export type SeriesEdge = {
   start: number
@@ -11,6 +17,8 @@ export type SeriesEdge = {
   bpmFrom?: number
   bpmTo?: number
   speed?: number
+  distanceSource?: DistanceSource
+  continuous: boolean
   paused: boolean
 }
 export type ActivitySeries = {
@@ -22,12 +30,34 @@ export type ActivitySeries = {
 }
 export type TimeRange = { start: number; end: number }
 export type MeasuredRange = TimeRange & {
-  meters: number
+  meters: number | null
   seconds: number
-  pace: number
+  pace: number | null
+  distanceSources: DistanceSource[]
   heartRate: number | null
   maximumHeartRate: number | null
   heartCoverageSeconds: number
+}
+
+function trustworthySpeed(speed: number | undefined): speed is number {
+  return speed !== undefined && Number.isFinite(speed) && speed >= 0 && speed <= MAX_SPEED
+}
+
+function estimateDistance(previous: ActivitySample, next: ActivitySample, duration: number, paused: boolean) {
+  if (duration > MAX_ESTIMATE_GAP || paused || previous.segmentId !== next.segmentId) return undefined
+  const a = previous.position
+  const b = next.position
+  const before = previous.speedMetersPerSecond
+  const after = next.speedMetersPerSecond
+  const integrated = trustworthySpeed(before) && trustworthySpeed(after) ? (before + after) / 2 * duration : undefined
+  if (a && b) {
+    const meters = haversineMeters(a, b)
+    // A moving speed and identical positions signal stale GPS. Zero latitude or longitude is valid.
+    const stale = meters === 0 && integrated !== undefined && integrated > duration
+    if (Number.isFinite(meters) && meters <= duration * MAX_SPEED && !stale) return { meters, source: 'gps' as const }
+  }
+  if (integrated !== undefined) return { meters: integrated, source: 'speed' as const }
+  return undefined
 }
 
 export function buildActivitySeries(activity: NormalizedActivity): ActivitySeries {
@@ -46,6 +76,7 @@ export function buildActivitySeries(activity: NormalizedActivity): ActivitySerie
   let timerRunning = true
   let eventIndex = 0
   let end = 0
+  let accumulated = 0
   for (let index = 0; index < samples.length; index++) {
     const next = samples[index]
     end = (Date.parse(next.timestamp) - origin) / 1000
@@ -66,16 +97,22 @@ export function buildActivitySeries(activity: NormalizedActivity): ActivitySerie
     const to = next.distanceMeters
     const derived = from !== undefined && to !== undefined ? (to - from) / duration : undefined
     const validDistance = !gap && derived !== undefined && derived >= 0 && derived <= MAX_SPEED
+    const estimate = gap || validDistance ? undefined : estimateDistance(previous, next, duration, paused)
+    const distance = validDistance ? { from: from!, to: to!, distanceSource: 'record' as const }
+      : estimate ? { from: accumulated, to: accumulated + estimate.meters, distanceSource: estimate.source } : {}
+    accumulated = distance.to ?? accumulated
     const recorded = next.speedMetersPerSecond
-    const speed = recorded ?? (validDistance ? derived : undefined)
-    const validSpeed = !gap && !paused && speed !== undefined && speed > 0 && speed <= MAX_SPEED && derived !== 0
-    if (validSpeed) pace.push({ seconds: end, value: 1000 / speed, segment: paceSegment, source: recorded === undefined ? 'distance' : 'speed' })
+    const hasRecorded = trustworthySpeed(recorded)
+    const speed = !gap && !paused
+      ? hasRecorded ? recorded : validDistance ? derived : estimate ? estimate.meters / duration : undefined
+      : undefined
+    if (speed !== undefined && speed > 0) pace.push({ seconds: end, value: 1000 / speed, segment: paceSegment, source: hasRecorded ? 'speed' : 'distance' })
     else paceSegment++
     edges.push({
-      start, end, paused,
-      ...(validDistance ? { from, to } : {}),
+      start, end, paused, continuous: !gap,
+      ...distance,
       ...(!gap ? { bpmFrom: previous.heartRateBpm, bpmTo: next.heartRateBpm } : {}),
-      ...(validSpeed ? { speed } : {}),
+      ...(speed !== undefined ? { speed } : {}),
     })
   }
   return { origin, end, edges, pace, heartRate }
@@ -101,15 +138,20 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
   let heartIntegral = 0
   let maximum = 0
   let heartEdges = 0
+  let distanceCovered = true
+  const distanceSources = new Set<DistanceSource>()
   for (let index = firstEdgeAt(series.edges, start); index < series.edges.length; index++) {
     const edge = series.edges[index]
     if (edge.start >= end) break
-    if (edge.from === undefined || edge.to === undefined || edge.start > coveredUntil) return null
+    if (!edge.continuous || edge.start > coveredUntil) return null
     const left = Math.max(start, edge.start)
     const right = Math.min(end, edge.end)
     const duration = right - left
     const edgeDuration = edge.end - edge.start
-    meters += (edge.to - edge.from) * duration / edgeDuration
+    if (edge.from !== undefined && edge.to !== undefined && edge.distanceSource) {
+      meters += (edge.to - edge.from) * duration / edgeDuration
+      distanceSources.add(edge.distanceSource)
+    } else distanceCovered = false
     coveredUntil = right
     if (edge.bpmFrom !== undefined && edge.bpmTo !== undefined) {
       const interpolate = (time: number) => edge.bpmFrom! + (edge.bpmTo! - edge.bpmFrom!) * (time - edge.start) / edgeDuration
@@ -121,17 +163,29 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
       heartEdges++
     }
   }
-  if (coveredUntil < end || meters <= 0) return null
+  if (coveredUntil < end) return null
   const seconds = end - start
   const hasHeartCoverage = heartEdges >= 2 && heartSeconds >= seconds * .8
-  return { start, end, meters, seconds, pace: seconds * 1000 / meters,
+  return { start, end, meters: distanceCovered ? meters : null, seconds,
+    pace: distanceCovered && meters > 0 ? seconds * 1000 / meters : null, distanceSources: [...distanceSources],
     heartRate: hasHeartCoverage ? heartIntegral / heartSeconds : null,
     maximumHeartRate: hasHeartCoverage ? maximum : null,
     heartCoverageSeconds: hasHeartCoverage ? heartSeconds : 0 }
 }
 
+export function timeAtDistance(series: ActivitySeries, meters: number): number | null {
+  if (!Number.isFinite(meters) || meters < 0) return null
+  for (const edge of series.edges) {
+    const { from, to } = edge
+    if (from !== undefined && to !== undefined && to > from && meters >= from && meters <= to) {
+      return edge.start + (edge.end - edge.start) * (meters - from) / (to - from)
+    }
+  }
+  return null
+}
+
 export function kilometerSplits(series: ActivitySeries) {
-  const splits: Array<MeasuredRange & { kilometer: number; partial: boolean }> = []
+  const splits: Array<MeasuredRange & { meters: number; pace: number; kilometer: number; partial: boolean }> = []
   let start: number | undefined
   let kilometer = 0
   let lastDistance: number | undefined
@@ -152,7 +206,7 @@ export function kilometerSplits(series: ActivitySeries) {
     for (let boundary = (Math.floor(from / 1000) + 1) * 1000; boundary <= to; boundary += 1000) {
       const time = edge.start + (edge.end - edge.start) * (boundary - from) / (to - from)
       const measured = start === undefined ? null : measureRange(series, { start, end: time })
-      if (measured) splits.push({ ...measured, kilometer: boundary / 1000, partial: false })
+      if (measured?.meters != null && measured.pace !== null) splits.push({ ...measured, meters: measured.meters, pace: measured.pace, kilometer: boundary / 1000, partial: false })
       start = time
       kilometer = boundary / 1000
     }
@@ -160,7 +214,7 @@ export function kilometerSplits(series: ActivitySeries) {
   }
   if (start !== undefined && lastDistance !== undefined && lastDistance > kilometer * 1000) {
     const measured = measureRange(series, { start, end: series.end })
-    if (measured) splits.push({ ...measured, kilometer: kilometer + 1, partial: true })
+    if (measured?.meters != null && measured.pace !== null) splits.push({ ...measured, meters: measured.meters, pace: measured.pace, kilometer: kilometer + 1, partial: true })
   }
   return splits
 }

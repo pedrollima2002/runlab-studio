@@ -1,6 +1,6 @@
 import type { NormalizedActivity } from './activity-types.ts'
 import type { ActivityData, EditorState, ImportedActivityReference } from './studio-config.ts'
-import type { IntervalTotals } from './activity-intervals.ts'
+import type { ExportableIntervals } from './activity-intervals.ts'
 
 function positive(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && value > 0
@@ -53,7 +53,7 @@ export function canTransferActivityToStudio(activity: NormalizedActivity): boole
   return transferMetrics(activity) !== null
 }
 
-export function adaptActivityToStudio(activity: NormalizedActivity, base: EditorState, intervals?: IntervalTotals): EditorState {
+export function adaptActivityToStudio(activity: NormalizedActivity, base: EditorState, intervals?: ExportableIntervals): EditorState {
   const metrics = intervals ? {
     distanceMeters: intervals.meters, durationSeconds: intervals.seconds,
     paceSecondsPerKilometer: intervals.pace, durationBasis: 'elapsed' as const,
@@ -79,7 +79,7 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
   }
   const reference: ImportedActivityReference = {
     format: activity.source.format,
-    ...(intervals ? { intervalRepetitions: intervals.repetitions } : {}),
+    ...(intervals ? { intervalRepetitions: intervals.repetitions, estimatedIntervalDistance: intervals.distanceSources.some(source => source !== 'record') } : {}),
     durationBasis: metrics.durationBasis,
     distanceMeters: metrics.distanceMeters,
     durationSeconds: metrics.durationSeconds,

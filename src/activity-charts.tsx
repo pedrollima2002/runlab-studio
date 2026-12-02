@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { chartPath, kilometerSplits, type ActivitySeries, type ChartPoint } from './activity-series.ts'
+import { chartPath, distanceSourceLabel, kilometerSplits, type ActivitySeries, type ChartPoint } from './activity-series.ts'
 
 export function formatChartPace(value: number): string {
   const seconds = Math.round(value)
@@ -78,7 +78,7 @@ export function ActivityCharts({ series, totalMeters }: { series: ActivitySeries
       <h2>Parciais por quilômetro</h2>
       <p className="muted">Tempo decorrido entre os cruzamentos de distância, incluindo pausas quando registradas no trecho. Lacunas sem cobertura ficam de fora.</p>
       {splits.length ? <div className="analysis-table-wrap"><table className="analysis-table"><thead><tr><th>Trecho</th><th>Tempo</th><th>Ritmo</th><th>FC média</th></tr></thead>
-        <tbody>{splits.map(split => <tr key={split.kilometer}><th scope="row">{split.partial ? `Km ${split.kilometer} · ${Math.round(split.meters)} m` : `Km ${split.kilometer}`}</th><td>{formatChartTime(split.seconds)}</td><td>{formatChartPace(split.pace)}</td><td>{split.heartRate === null ? '—' : `${Math.round(split.heartRate)} bpm`}</td></tr>)}</tbody>
+        <tbody>{splits.map(split => <tr key={split.kilometer}><th scope="row">{split.partial ? `Km ${split.kilometer} · ${Math.round(split.meters)} m` : `Km ${split.kilometer}`}{split.distanceSources.some(source => source !== 'record') && <small>{split.distanceSources.map(source => distanceSourceLabel[source]).join(' + ')}</small>}</th><td>{formatChartTime(split.seconds)}</td><td>{formatChartPace(split.pace)}</td><td>{split.heartRate === null ? '—' : `${Math.round(split.heartRate)} bpm`}</td></tr>)}</tbody>
       </table></div> : <p>Amostras insuficientes para calcular parciais.</p>}
       {totalMeters !== null && totalMeters - covered > 1 && <p className="muted">As parciais cobrem {(covered / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} km dos {(totalMeters / 1000).toLocaleString('pt-BR')} km do resumo.</p>}
       {fastest && slowest && full.length > 1 && <p>Entre os quilômetros completos, o mais rápido foi o {fastest.kilometer} ({formatChartPace(fastest.pace)}) e o mais lento foi o {slowest.kilometer} ({formatChartPace(slowest.pace)}). Variação de {formatChartTime(slowest.pace - fastest.pace)} por km.</p>}

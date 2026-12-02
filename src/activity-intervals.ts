@@ -1,5 +1,5 @@
 import type { ActivityLap } from './activity-types.ts'
-import { measureRange, type ActivitySeries, type MeasuredRange, type TimeRange } from './activity-series.ts'
+import { measureRange, type ActivitySeries, type DistanceSource, type MeasuredRange, type TimeRange } from './activity-series.ts'
 
 export const intervalDetectionDefaults = { minimumEffortSeconds: 20, minimumRecoverySeconds: 15, minimumSpeedRatio: 1.25, maximumSampleSeconds: 15 }
 type DetectionOptions = typeof intervalDetectionDefaults
@@ -14,12 +14,17 @@ export type IntervalCandidate = {
 export type IntervalSelection = { id: string; measured: MeasuredRange }
 export type IntervalTotals = {
   repetitions: number
-  meters: number
+  meters: number | null
   seconds: number
-  pace: number
+  pace: number | null
+  distanceSources: DistanceSource[]
   heartRate: number | null
   maximumHeartRate: number | null
   uniformMeters: number | null
+}
+export type ExportableIntervals = IntervalTotals & { meters: number; pace: number }
+export function canExportIntervals(totals: IntervalTotals | null): totals is ExportableIntervals {
+  return totals !== null && totals.meters !== null && totals.pace !== null && totals.meters >= .0005 && totals.seconds >= .5
 }
 type DetectionRun = TimeRange & { kind: 'fast' | 'slow' | 'gap' }
 
@@ -64,8 +69,9 @@ export function detectIntervals(series: ActivitySeries, laps: ActivityLap[], opt
   const lapRuns: DetectionRun[] = locatable.flatMap((lap, index) => {
     const previous = locatable[index - 1]
     const nearby = [previous, locatable[index + 1]].filter(row => row && recoveryIds.has(row.id))
-    const kind = recoveryIds.has(lap.id) ? 'slow' : nearby.some(row =>
-      lap.measured!.pace * options.minimumSpeedRatio <= row.measured!.pace)
+    const pace = lap.measured?.pace
+    const kind = recoveryIds.has(lap.id) ? 'slow' : pace != null && nearby.some(row =>
+      row.measured?.pace != null && pace * options.minimumSpeedRatio <= row.measured.pace)
       && !/^(warmup|cooldown)$/.test(lap.intensity ?? '') ? 'fast' : 'gap'
     return [...(previous && previous.end !== lap.start ? [{ start: previous.end, end: lap.start, kind: 'gap' as const }] : []),
       { start: lap.start, end: lap.end, kind }]
@@ -73,24 +79,41 @@ export function detectIntervals(series: ActivitySeries, laps: ActivityLap[], opt
   const fromLaps = new Set(repeatedFastRuns(lapRuns, options).map(run => run.start))
   if (fromLaps.size) return { candidates: lapCandidates, suggested: locatable.filter(lap => fromLaps.has(lap.start)).map(lap => lap.id), source: 'laps' as const }
 
-  const validSpeeds = series.edges.flatMap(edge => {
-    if (edge.paused || edge.end - edge.start > options.maximumSampleSeconds || edge.from === undefined || edge.to === undefined) return []
-    return [(edge.to - edge.from) / (edge.end - edge.start)]
-  }).sort((a, b) => a - b)
-  const lower = validSpeeds[Math.floor(validSpeeds.length * .25)]
-  const upper = validSpeeds[Math.floor(validSpeeds.length * .8)]
+  const speeds = series.edges.map(edge => edge.end - edge.start <= options.maximumSampleSeconds ? edge.speed : undefined)
+  const smoothed = speeds.map((speed, i) => {
+    if (series.edges[i].paused || !series.edges[i].continuous) return undefined
+    const window = speed === undefined ? [] : [speed]
+    for (const direction of [-1, 1]) {
+      for (let n = i + direction; n >= 0 && n < speeds.length && Math.abs(n - i) <= 12 && Math.abs(series.edges[n].end - series.edges[i].end) <= 4; n += direction) {
+        if (speeds[n] === undefined) break
+        window.push(speeds[n]!)
+      }
+    }
+    return speed !== undefined || window.length >= 4 ? window.sort((a, b) => a - b)[Math.floor(window.length / 2)] : undefined
+  })
+  const validSpeeds = smoothed.filter((speed): speed is number => speed !== undefined).sort((a, b) => a - b)
+  const lower = validSpeeds[Math.floor(validSpeeds.length * .35)]
+  const upper = validSpeeds[Math.floor(validSpeeds.length * .88)]
   if (validSpeeds.length < 8 || upper <= 0 || upper < lower * options.minimumSpeedRatio || upper === lower) {
     return { candidates: lapCandidates, suggested: [], source: 'none' as const }
   }
-  const threshold = (lower + upper) / 2
   const runs: DetectionRun[] = []
-  for (const edge of series.edges) {
-    const duration = edge.end - edge.start
-    const kind = edge.paused || edge.from === undefined || edge.to === undefined || duration > options.maximumSampleSeconds
-      ? 'gap' : (edge.to - edge.from) / duration >= threshold ? 'fast' : 'slow'
+  for (const [index, edge] of series.edges.entries()) {
     const previous = runs.at(-1)
+    const threshold = lower + (upper - lower) * (previous?.kind === 'fast' ? .4 : .6)
+    const speed = smoothed[index]
+    const kind = speed === undefined ? 'gap' : speed >= threshold ? 'fast' : 'slow'
     if (previous && previous.kind === kind && previous.end === edge.start) previous.end = edge.end
     else runs.push({ start: edge.start, end: edge.end, kind })
+  }
+  // Ignore brief churn around the threshold while preserving gaps in coverage.
+  for (let i = runs.length - 2; i > 0; i--) {
+    const kind = runs[i].kind
+    const surrounding = runs[i - 1].kind
+    if (kind !== 'gap' && surrounding !== 'gap' && surrounding !== kind && runs[i + 1].kind === surrounding && runs[i].end - runs[i].start <= 6) {
+      runs[i - 1].end = runs[i + 1].end
+      runs.splice(i, 2)
+    }
   }
   const inferred = repeatedFastRuns(runs, options).flatMap((range, index): IntervalCandidate[] => {
     const measured = measureRange(series, range)
@@ -109,15 +132,17 @@ export function summarizeIntervals(selection: IntervalSelection[]): IntervalTota
   if (!selection.length) return null
   const ranges = selection.map(item => item.measured)
   if (separated(ranges).length !== ranges.length) return null
-  const meters = ranges.reduce((total, row) => total + row.meters, 0)
+  const meters = ranges.every(row => row.meters !== null) ? ranges.reduce((total, row) => total + row.meters!, 0) : null
   const seconds = ranges.reduce((total, row) => total + row.seconds, 0)
   const heartSeconds = ranges.reduce((total, row) => total + row.heartCoverageSeconds, 0)
   const hasHeartCoverage = heartSeconds >= seconds * .8
-  const uniform = ranges.every(row => Math.round(row.meters) === Math.round(ranges[0].meters))
+  const uniform = ranges[0].meters
+  const sameDistance = uniform !== null && ranges.every(row => row.meters !== null && Math.abs(row.meters - uniform) < 1)
   return {
-    repetitions: ranges.length, meters, seconds, pace: seconds * 1000 / meters,
+    repetitions: ranges.length, meters, seconds, pace: meters ? seconds * 1000 / meters : null,
+    distanceSources: [...new Set(ranges.flatMap(row => row.distanceSources))],
     heartRate: hasHeartCoverage ? ranges.reduce((total, row) => total + (row.heartRate ?? 0) * row.heartCoverageSeconds, 0) / heartSeconds : null,
     maximumHeartRate: hasHeartCoverage ? ranges.reduce((max, row) => Math.max(max, row.maximumHeartRate ?? 0), 0) : null,
-    uniformMeters: uniform ? Math.round(ranges[0].meters) : null,
+    uniformMeters: sameDistance ? Math.round(uniform) : null,
   }
 }
