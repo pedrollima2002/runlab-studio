@@ -37,6 +37,8 @@ export type ActivitySample = {
 }
 
 export type ActivityLap = {
+  intensity?: string
+  intensitySource?: 'workout' | 'lap'
   startedAt: string | null
   endedAt: string | null
   distanceMeters: number | null

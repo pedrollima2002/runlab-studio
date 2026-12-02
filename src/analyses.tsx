@@ -9,6 +9,8 @@ import { markImportedSession, useStudioSession } from './studio-session.tsx'
 import { extractActivityRoute } from './route-geometry.ts'
 import { buildActivitySeries } from './activity-series.ts'
 import { ActivityCharts } from './activity-charts.tsx'
+import { IntervalPanel } from './interval-panel.tsx'
+import type { IntervalTotals } from './activity-intervals.ts'
 
 type ImportState =
   | { status: 'idle'; message: string }
@@ -95,7 +97,7 @@ function EmptyImporter({ inputRef, state, onFile }: {
   </section>
 }
 
-function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: () => void }) {
+function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: (totals?: IntervalTotals) => void }) {
   const series = useMemo(() => buildActivitySeries(activity), [activity])
   const metrics = activity.metrics
   const transferable = canTransferActivityToStudio(activity)
@@ -105,7 +107,7 @@ function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity:
     <section className="panel activity-result-heading">
       <div><span className="eyebrow"><CheckCircle2 size={17} aria-hidden="true" /> Importação concluída</span><h2>{activity.source.fileName}</h2><p>Dados processados localmente. Nenhuma coordenada ou informação da atividade foi enviada.</p></div>
       <div className="activity-result-actions">
-        <button className="button primary activity-create-sticker" disabled={!transferable} onClick={onCreate} type="button"><Sparkles size={16} aria-hidden="true" />Criar figurinha desta corrida</button>
+        <button className="button primary activity-create-sticker" disabled={!transferable} onClick={() => onCreate()} type="button"><Sparkles size={16} aria-hidden="true" />Criar figurinha desta corrida</button>
         <button className="button primary" onClick={onReplace} type="button"><RotateCcw size={16} aria-hidden="true" />Importar outra</button>
         <button className="button danger-button" onClick={onClear} type="button"><Trash2 size={16} aria-hidden="true" />Limpar atividade</button>
       </div>
@@ -137,6 +139,7 @@ function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity:
     </section>
 
     <ActivityCharts series={series} totalMeters={metrics.distanceMeters.value} />
+    <IntervalPanel activity={activity} series={series} onCreate={onCreate} />
 
     <section className="panel content-panel" aria-labelledby="activity-origin-title">
       <div className="section-heading"><div><span className="eyebrow">Origem e qualidade</span><h2 id="activity-origin-title">Informações do arquivo</h2></div><FileCheck2 aria-hidden="true" /></div>
@@ -181,8 +184,8 @@ export function Analyses() {
     setState({ status: 'idle', message: 'Atividade removida da memória. Você pode importar outro arquivo.' })
   }
 
-  function createSticker(activity: NormalizedActivity) {
-    if (!canTransferActivityToStudio(activity)) return
+  function createSticker(activity: NormalizedActivity, intervals?: IntervalTotals) {
+    if (!intervals && !canTransferActivityToStudio(activity)) return
     let hasStoredDraft = false
     try {
       hasStoredDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY) !== null
@@ -193,8 +196,8 @@ export function Analyses() {
     if ((hasStoredDraft || hasCurrentEdition) && !window.confirm('Já existe uma edição ou rascunho no Estúdio. Utilizar a corrida importada e substituir os dados atuais? O rascunho salvo não será excluído.')) return
 
     const base = studioSession.editorState ?? createDefaultEditorState()
-    studioSession.setEditorState(adaptActivityToStudio(activity, base))
-    studioSession.setRoute(extractActivityRoute(activity))
+    studioSession.setEditorState(adaptActivityToStudio(activity, base, intervals))
+    studioSession.setRoute(intervals ? null : extractActivityRoute(activity))
     markImportedSession()
     navigate('/estudio')
   }
@@ -207,7 +210,7 @@ export function Analyses() {
     </div>
     <section className="analysis-privacy panel"><LockKeyhole aria-hidden="true" /><div><h2>Privado por padrão, sem cadastro</h2><p>O arquivo é processado neste navegador, não é enviado para APIs e não é salvo em servidor. Rotas GPS podem revelar locais sensíveis; mapas não são exibidos nesta etapa.</p></div><Timer aria-hidden="true" /></section>
     {state.status === 'success'
-      ? <ActivitySummary activity={state.activity} onClear={clearActivity} onCreate={() => createSticker(state.activity)} onReplace={() => inputRef.current?.click()} />
+      ? <ActivitySummary activity={state.activity} onClear={clearActivity} onCreate={totals => createSticker(state.activity, totals)} onReplace={() => inputRef.current?.click()} />
       : <EmptyImporter inputRef={inputRef} state={state} onFile={handleFile} />}
     {state.status === 'success' && <input ref={inputRef} accept=".fit,.tcx,application/vnd.ant.fit,application/xml,text/xml" aria-label="Escolher outra atividade" className="sr-only" onChange={handleFile} type="file" />}
   </>

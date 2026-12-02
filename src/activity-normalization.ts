@@ -122,7 +122,7 @@ export function normalizeActivity(candidate: ActivityCandidate): NormalizedActiv
   const startedAt = explicitStartedAt ?? samples[0]?.timestamp ?? null
 
   const sampleDistances = samples.flatMap((sample) => finiteNonNegative(sample.distanceMeters) ? [sample.distanceMeters] : [])
-  const recordDistance = sampleDistances.length ? Math.max(...sampleDistances) : null
+  const recordDistance = sampleDistances.length ? sampleDistances.reduce((maximum, distance) => Math.max(maximum, distance), 0) : null
   const summaryDistance = finitePositive(candidate.distance?.value) ? candidate.distance.value : null
   const distanceSource = summaryDistance ? candidate.distance!.source : recordDistance && recordDistance > 0 ? (candidate.format === 'fit' ? 'fit-records' : 'tcx-trackpoints') : null
   const distance = metric(summaryDistance ?? recordDistance, distanceSource)
@@ -147,7 +147,7 @@ export function normalizeActivity(candidate: ActivityCandidate): NormalizedActiv
   const summaryAverageHeartRate = validHeartRate(candidate.averageHeartRate?.value) ? candidate.averageHeartRate.value : null
   const summaryMaximumHeartRate = validHeartRate(candidate.maximumHeartRate?.value) ? candidate.maximumHeartRate.value : null
   const averageHeartRate = heartRateMetric(summaryAverageHeartRate ?? average(heartRates), summaryAverageHeartRate ? candidate.averageHeartRate!.source : heartRates.length ? (candidate.format === 'fit' ? 'fit-records' : 'tcx-trackpoints') : null)
-  const maximumHeartRate = heartRateMetric(summaryMaximumHeartRate ?? (heartRates.length ? Math.max(...heartRates) : null), summaryMaximumHeartRate ? candidate.maximumHeartRate!.source : heartRates.length ? (candidate.format === 'fit' ? 'fit-records' : 'tcx-trackpoints') : null)
+  const maximumHeartRate = heartRateMetric(summaryMaximumHeartRate ?? (heartRates.length ? heartRates.reduce((maximum, rate) => Math.max(maximum, rate), 0) : null), summaryMaximumHeartRate ? candidate.maximumHeartRate!.source : heartRates.length ? (candidate.format === 'fit' ? 'fit-records' : 'tcx-trackpoints') : null)
   const ascent = nonNegativeMetric(candidate.ascent?.value, candidate.ascent?.source ?? null)
   const descent = nonNegativeMetric(candidate.descent?.value, candidate.descent?.source ?? null)
 

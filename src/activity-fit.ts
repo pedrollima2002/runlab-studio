@@ -154,8 +154,16 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
     warnings.push('Eventos de pausa/retomada foram preservados, mas não são usados para inventar tempo em movimento.')
   }
 
+  const steps = new Map<number, string>()
+  // Without a session-level association, workout steps are ambiguous in multisession FIT.
+  for (const step of sessions.length <= 1 ? parsed.messages?.workout_step ?? [] : []) {
+    if (step.message_index && typeof step.intensity === 'string') steps.set(step.message_index.value, step.intensity)
+  }
   const laps: ActivityLap[] = selectedLaps.map((typedLap) => {
+    const step = typedLap.wkt_step_index ? steps.get(typedLap.wkt_step_index.value) : undefined
+    const intensity = step ?? typedLap.intensity
     return {
+      ...(typeof intensity === 'string' ? { intensity, intensitySource: step ? 'workout' : 'lap' } : {}),
       startedAt: typedLap.start_time instanceof Date ? typedLap.start_time.toISOString() : null,
       endedAt: typedLap.timestamp instanceof Date ? typedLap.timestamp.toISOString() : null,
       distanceMeters: finite(typedLap.total_distance) && typedLap.total_distance >= 0 ? typedLap.total_distance : null,

@@ -104,6 +104,7 @@ export function Studio() {
   const pendingFocus = useRef<{ focalX: number; focalY: number } | null>(null)
   const { activity, appearance, routeAppearance } = history.present
   const importedProvenance = history.present.provenance.kind === 'imported' ? history.present.provenance : null
+  const isIntervals = importedProvenance?.reference.intervalRepetitions !== undefined
   const importedMetricsLocked = Boolean(importedProvenance && !importedProvenance.edited)
 
   useEffect(() => {
@@ -172,7 +173,7 @@ export function Studio() {
       ? 'Tempo decorrido'
       : 'Tempo'
   const allMetrics: StickerMetric[] = [
-    { key: 'distance', label: 'Distância', value: parsedDistance === null ? '—' : formatDistance(parsedDistance), unit: 'km' },
+    { key: 'distance', label: isIntervals ? 'Distância dos tiros' : 'Distância', value: parsedDistance === null ? '—' : formatDistance(parsedDistance), unit: 'km' },
     { key: 'duration', label: durationStickerLabel, value: parsedDuration === null ? '—' : activity.duration.trim(), unit: '' },
     { key: 'pace', label: 'Ritmo médio', value: pace, unit: 'min/km' },
     ...(heartRate && heartRateValid ? [{ key: 'heartRate' as const, label: 'FC média', value: heartRate, unit: 'bpm' }] : []),
@@ -479,10 +480,11 @@ export function Studio() {
           <ShieldCheck size={22} aria-hidden="true" />
           <div>
             <span className="eyebrow">Fonte {importedProvenance.reference.format.toUpperCase()}</span>
-            <h2>{importedProvenance.edited ? 'Métricas em edição manual' : 'Dados importados protegidos'}</h2>
+            <h2>{isIntervals ? 'Figurinha dos tiros selecionados' : importedProvenance.edited ? 'Métricas em edição manual' : 'Dados importados protegidos'}</h2>
             <p>{importedProvenance.edited
               ? 'A prévia usa os valores editados. A referência original do arquivo continua preservada e pode ser restaurada.'
-              : `Distância, ${importedProvenance.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}, pace e métricas disponíveis vieram da atividade normalizada.`}</p>
+              : isIntervals ? 'Distância, tempo decorrido e ritmo correspondem aos trechos selecionados em Análises.'
+                : `Distância, ${importedProvenance.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}, pace e métricas disponíveis vieram da atividade normalizada.`}</p>
             {(importedProvenance.reference.maximumHeartRateBpm !== null || importedProvenance.reference.descentMeters !== null) && <p className="imported-reference-extra">Referência adicional preservada: {[
               importedProvenance.reference.maximumHeartRateBpm === null ? null : `FC máxima ${Math.round(importedProvenance.reference.maximumHeartRateBpm)} bpm`,
               importedProvenance.reference.descentMeters === null ? null : `descida ${Math.round(importedProvenance.reference.descentMeters)} m`,
@@ -641,8 +643,8 @@ export function Studio() {
             </div>
             <p className="calculation-note">O recorte altera somente o desenho. Distância, tempo e demais métricas esportivas permanecem intactos. Ele reduz a exposição de locais sensíveis, mas não garante anonimato completo.</p>
           </div> : <div className="route-unavailable">
-            <p>{sessionRoute && routeDrawing?.warning ? routeDrawing.warning : 'Percurso GPS não disponível nesta atividade.'}</p>
-            <p className="field-help">A figurinha e as métricas continuam editáveis. Importe novamente um FIT/TCX com pelo menos dois pontos válidos para usar um trajeto real.</p>
+            <p>{isIntervals ? 'Trajeto completo oculto nesta figurinha dos tiros.' : routeDrawing?.warning ?? 'Percurso GPS não disponível nesta atividade.'}</p>
+            {!isIntervals && <p className="field-help">A figurinha e as métricas continuam editáveis. Importe novamente um FIT/TCX com pelo menos dois pontos válidos para usar um trajeto real.</p>}
           </div>}
         </Group>
 

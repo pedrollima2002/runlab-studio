@@ -265,6 +265,12 @@ details[open] > summary svg { transform: rotate(180deg); }
 .analysis-table { width: 100%; border-collapse: collapse; font-size: .8rem; text-align: start; font-variant-numeric: tabular-nums; }
 .analysis-table :is(th, td) { padding: .55rem .28rem; text-align: start; border-bottom: 1px solid var(--edge); }
 .advanced-panel .range-field input { min-height: 44px; }
+.interval-form, .selected-intervals { display: grid; gap: .65rem; min-width: 0; }
+.interval-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.selected-intervals { padding: 0; list-style: none; }
+.selected-intervals li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .6rem; background: #0e131a; border-radius: .55rem; }
+.interval-candidates .metric-toggles { max-height: 18rem; overflow: auto; }
+.analysis-table small { display: block; color: var(--muted); }
 .analysis-privacy { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: start; margin-bottom: 1rem; padding: 1rem; border-color: #694329; }
 .analysis-privacy > svg { color: #ff9b59; }
 .analysis-privacy > svg:last-child { display: none; }

@@ -88,6 +88,7 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
 
   const lapMetrics = lapsXml.map((lap) => ({
     start: text(lap['@_StartTime']),
+    intensity: text(lap.Intensity)?.toLowerCase(),
     seconds: number(lap.TotalTimeSeconds),
     distance: number(lap.DistanceMeters),
     averageHeartRate: nestedNumber(lap, ['AverageHeartRateBpm', 'Value']),
@@ -123,9 +124,16 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
   if (lapsXml.length) availableFields.push('voltas originais')
   if (samples.some((sample) => sample.speedMetersPerSecond !== null)) availableFields.push('velocidade')
 
-  const laps: ActivityLap[] = lapMetrics.map((lap) => ({
+  const ends = new Map<number, string>()
+  for (const { trackpoint, segmentId } of trackpoints) {
+    const lapIndex = Number(segmentId.split('-')[1])
+    const time = text(trackpoint.Time)
+    if (time && Number.isFinite(Date.parse(time)) && Date.parse(time) > Date.parse(ends.get(lapIndex) ?? '1970-01-01')) ends.set(lapIndex, time)
+  }
+  const laps: ActivityLap[] = lapMetrics.map((lap, index) => ({
     startedAt: lap.start,
-    endedAt: null,
+    endedAt: lapMetrics[index + 1]?.start ?? ends.get(index) ?? null,
+    ...(lap.intensity ? { intensity: lap.intensity, intensitySource: 'lap' } : {}),
     distanceMeters: lap.distance !== null && lap.distance >= 0 ? lap.distance : null,
     timerSeconds: lap.seconds !== null && lap.seconds > 0 ? lap.seconds : null,
     ascentMeters: null,

@@ -27,6 +27,7 @@ export type MeasuredRange = TimeRange & {
   pace: number
   heartRate: number | null
   maximumHeartRate: number | null
+  heartCoverageSeconds: number
 }
 
 export function buildActivitySeries(activity: NormalizedActivity): ActivitySeries {
@@ -125,7 +126,8 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
   const hasHeartCoverage = heartEdges >= 2 && heartSeconds >= seconds * .8
   return { start, end, meters, seconds, pace: seconds * 1000 / meters,
     heartRate: hasHeartCoverage ? heartIntegral / heartSeconds : null,
-    maximumHeartRate: hasHeartCoverage ? maximum : null }
+    maximumHeartRate: hasHeartCoverage ? maximum : null,
+    heartCoverageSeconds: hasHeartCoverage ? heartSeconds : 0 }
 }
 
 export function kilometerSplits(series: ActivitySeries) {

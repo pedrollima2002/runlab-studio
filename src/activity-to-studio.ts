@@ -1,5 +1,6 @@
 import type { NormalizedActivity } from './activity-types.ts'
 import type { ActivityData, EditorState, ImportedActivityReference } from './studio-config.ts'
+import type { IntervalTotals } from './activity-intervals.ts'
 
 function positive(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && value > 0
@@ -52,24 +53,33 @@ export function canTransferActivityToStudio(activity: NormalizedActivity): boole
   return transferMetrics(activity) !== null
 }
 
-export function adaptActivityToStudio(activity: NormalizedActivity, base: EditorState): EditorState {
-  const metrics = transferMetrics(activity)
+export function adaptActivityToStudio(activity: NormalizedActivity, base: EditorState, intervals?: IntervalTotals): EditorState {
+  const metrics = intervals ? {
+    distanceMeters: intervals.meters, durationSeconds: intervals.seconds,
+    paceSecondsPerKilometer: intervals.pace, durationBasis: 'elapsed' as const,
+  } : transferMetrics(activity)
   if (!metrics) throw new Error('A atividade precisa ter distância, duração e pace válidos para criar uma figurinha.')
 
-  const averageHeartRateBpm = positive(activity.metrics.averageHeartRateBpm.value) ? activity.metrics.averageHeartRateBpm.value : null
-  const maximumHeartRateBpm = positive(activity.metrics.maximumHeartRateBpm.value) ? activity.metrics.maximumHeartRateBpm.value : null
-  const ascentMeters = optionalNonNegative(activity.metrics.ascentMeters.value)
-  const descentMeters = optionalNonNegative(activity.metrics.descentMeters.value)
+  const average = intervals ? intervals.heartRate : activity.metrics.averageHeartRateBpm.value
+  const maximum = intervals ? intervals.maximumHeartRate : activity.metrics.maximumHeartRateBpm.value
+  const averageHeartRateBpm = positive(average) ? average : null
+  const maximumHeartRateBpm = positive(maximum) ? maximum : null
+  const ascentMeters = intervals ? null : optionalNonNegative(activity.metrics.ascentMeters.value)
+  const descentMeters = intervals ? null : optionalNonNegative(activity.metrics.descentMeters.value)
+  const intervalTitle = intervals?.uniformMeters && intervals.repetitions > 1
+    ? `${intervals.repetitions} × ${intervals.uniformMeters} m — Tiros`
+    : intervals ? `${intervals.repetitions} ${intervals.repetitions === 1 ? 'tiro' : 'tiros'} — Trechos selecionados` : null
   const original: ActivityData = {
     distance: formatDecimal(metrics.distanceMeters / 1_000),
     duration: formatDuration(metrics.durationSeconds),
-    title: suggestedTitle(activity.sport),
+    title: intervalTitle ?? suggestedTitle(activity.sport),
     date: activity.startedAt?.slice(0, 10) ?? '',
     heartRate: averageHeartRateBpm === null ? '' : String(Math.round(averageHeartRateBpm)),
     elevation: ascentMeters === null ? '' : formatDecimal(ascentMeters),
   }
   const reference: ImportedActivityReference = {
     format: activity.source.format,
+    ...(intervals ? { intervalRepetitions: intervals.repetitions } : {}),
     durationBasis: metrics.durationBasis,
     distanceMeters: metrics.distanceMeters,
     durationSeconds: metrics.durationSeconds,

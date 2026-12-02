@@ -62,6 +62,8 @@ test('4B T11, T12 e T16 calculam quilômetros, fração e pace', () => {
 })
 test('4B T13 e T14 interpolam 1 km sem usar distância declarada de lap', () => {
   const a = activity(1050)
+  a.laps.push({ startedAt: timestamp(0).toISOString(), endedAt: timestamp(300).toISOString(),
+    distanceMeters: 940, timerSeconds: 300, ascentMeters: null, descentMeters: null })
   for (const s of a.samples) s.distanceMeters! *= 1.02
   const split = kilometerSplits(buildActivitySeries(a))[0]
   near(split.end, 1000 / 51 * 15)
