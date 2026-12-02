@@ -20,6 +20,9 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
   const serial = useRef(0)
   const totals = useMemo(() => summarizeIntervals(selection), [selection])
   const exportable = totals !== null && totals.seconds >= .5 && totals.meters >= .0005
+  const canAddRange = series.edges.some(edge => edge.from !== undefined && edge.to !== undefined && edge.to > edge.from)
+  const candidatesRef = useRef<HTMLDetailsElement>(null)
+  const startRef = useRef<HTMLInputElement>(null)
   const selectedIds = new Set(selection.map(item => item.id))
   const fullTime = activity.metrics.timerSeconds.value ?? activity.metrics.elapsedSeconds.value
   const fullDistance = activity.metrics.distanceMeters.value
@@ -63,7 +66,7 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
     {detection.source === 'none'
       ? <p className="muted">Sem sugestões confiáveis. Pode ser um treino contínuo ou um arquivo com poucas amostras. Use a seleção manual se houver cobertura de distância e tempo.</p>
       : <p>Intervalos sugeridos automaticamente — revise antes de utilizar. <span className="muted">{suggestedSources[detection.source]}.</span></p>}
-    {detection.candidates.length > 0 && <details className="interval-candidates" open={detection.suggested.length > 0}>
+    {detection.candidates.length > 0 && <details className="interval-candidates" ref={candidatesRef} open={detection.suggested.length > 0}>
       <summary>Voltas e sugestões disponíveis ({detection.candidates.length})</summary>
       <div className="metric-toggles">
         {detection.candidates.map(item => <label key={item.id}>
@@ -72,10 +75,10 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
         </label>)}
       </div>
     </details>}
-    {series.edges.some(edge => edge.from !== undefined && edge.to !== undefined && edge.to > edge.from) && <form className="interval-form" onSubmit={submit}>
+    {canAddRange && <form className="interval-form" onSubmit={submit}>
       <p className="muted">Informe os limites em segundos decorridos. Série disponível até {formatChartTime(series.end)}.</p>
       <div className="field-grid">
-        <label className="field">Início (s)<input type="number" required min="0" max={series.end} step="any" value={start} onChange={event => setStart(event.target.value)} /></label>
+        <label className="field">Início (s)<input ref={startRef} type="number" required min="0" max={series.end} step="any" value={start} onChange={event => setStart(event.target.value)} /></label>
         <label className="field">Fim (s)<input type="number" required min="0" max={series.end} step="any" value={end} onChange={event => setEnd(event.target.value)} /></label>
       </div>
       <div className="interval-actions">
@@ -106,8 +109,26 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
         <tr><th scope="row">FC média / máx.</th><td>{bpm(activity.metrics.averageHeartRateBpm.value)} / {bpm(activity.metrics.maximumHeartRateBpm.value)}</td><td>{totals ? `${bpm(totals.heartRate)} / ${bpm(totals.maximumHeartRate)}` : '—'}</td></tr>
       </tbody>
     </table></div>
-    <p className="muted">Os totais incluem os trechos selecionados. A média de FC depende da cobertura de amostras durante esses trechos.</p>
-    {totals && !exportable && <p className="muted">A seleção é curta demais para o formato de distância e tempo do Estúdio.</p>}
-    <button type="button" className="button primary" disabled={!exportable} onClick={() => { if (exportable) onCreate(totals) }}>Criar figurinha dos tiros</button>
+    <p id="interval-export-help" className="muted" role="status">
+      {totals
+        ? exportable
+          ? 'Os totais incluem os trechos selecionados. A média de FC depende da cobertura de amostras.'
+          : 'A seleção é curta demais para o formato de distância e tempo do Estúdio. Ajuste os limites dos trechos.'
+        : canAddRange
+          ? 'Nenhum tiro selecionado. Marque uma volta disponível ou informe o início e o fim de um tiro e clique em Adicionar trecho.'
+          : 'O arquivo não tem amostras de distância e tempo suficientes para selecionar tiros.'}
+    </p>
+    <div className="interval-actions">
+      {!totals && detection.candidates.some(item => item.measured) &&
+        <button type="button" className="button" onClick={() => {
+          const details = candidatesRef.current
+          if (!details) return
+          details.open = true
+          details.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus()
+        }}>Escolher uma volta</button>}
+      {!totals && canAddRange &&
+        <button type="button" className="button" onClick={() => startRef.current?.focus()}>Selecionar tiro manualmente</button>}
+    </div>
+    <button type="button" className="button primary" aria-describedby="interval-export-help" disabled={!exportable} onClick={() => { if (exportable) onCreate(totals) }}>Criar figurinha dos tiros</button>
   </section>
 }

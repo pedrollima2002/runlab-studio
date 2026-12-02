@@ -49,6 +49,7 @@ p { line-height: 1.55; }
 .button:not(:disabled):hover { border-color: #ff9b59; }
 .primary { color: #17100a; background: var(--accent); border-color: var(--accent); }
 .primary:hover { background: #ff9b59; }
+.interval-panel .primary:disabled { background: #202732; border-color: #3a4655; cursor: not-allowed; }
 button:disabled, fieldset:disabled { cursor: default; color: var(--muted); }
 .hero-visual, .preview-panel { padding: .85rem; }
 .preview-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
