@@ -370,3 +370,78 @@ A sequência **4A → 4C → 4D → 4B** foi registrada na entrega anterior. A s
 **Qualidade e limitações** — `npm test` aprovou 132/132, `npm run lint` e `npm run build` passaram; o build manteve apenas os avisos conhecidos de `use client` do React Router. Não foram usados arquivos pessoais. Permanecem pendentes T41 em inspeção visual hospedada, arquivos reais de relógios diferentes, aparelhos físicos e a prévia Vercel. A Etapa 4B continua posterior e não foi iniciada.
 
 **Próxima ação** — abrir o PR, aguardar a Vercel e testar no celular um FIT/TCX próprio sem publicá-lo: conferir formato do percurso, recorte 100/200/500 m, controles por toque, três PNGs e troca por atividade sem GPS. Só então registrar o aceite visual da T41.
+
+## Etapa 4B — análises avançadas e estímulos fortes
+
+Em 02/12/2026, a `main` incluía o merge `8c382e1` do PR #9 da Etapa 4D. A auditoria encontrou um resumo com métricas normalizadas, amostras temporais e transferência para o Estúdio, sem gráficos nem parciais. A linha de base passou com 132 testes, lint e build.
+
+A 4B.1 acrescentou um motor sobre as amostras normalizadas, dois gráficos consultáveis por toque ou teclado, parciais interpoladas e comparação de quilômetros completos. O resumo da 4A conserva sua fonte. O tempo das parciais é decorrido e a cobertura deriva dos registros, com exclusão de lacunas superiores a 60 s e saltos. Antes da 4B.2, 143 testes, lint e build passaram. O Chromium verificou gráficos, parciais e unidades em 360, 390, 768 e 1280 px.
+
+A 4B.2 prioriza etapas do treino vinculadas a voltas e marcações explícitas, depois alternância de laps com recuperações marcadas e depois alternância sustentada mediante amostras de até 15 s. A heurística usa quantis de velocidade e contraste mínimo de 25%, com esforços de pelo menos 20 s separados por recuperação de 15 s. As sugestões podem ser revisadas. A seleção manual interpola limites em segundos, recusa sobreposições e soma distância e tempo decorrido. Pace é tempo somado dividido pela distância em km. A FC usa integração em intervalos cobertos, com mínimo de dois pares e cobertura de 80% por trecho e de 80% no agregado.
+
+A figurinha usa a mesma edição e exportação de antes. O adaptador insere somente os totais dos tiros e identifica a seleção no título e na distância. A rota completa fica oculta nessa figurinha. O treino completo conserva as métricas e a capacidade de transferir o GPS. Fixtures sintéticas foram usadas em todos os testes. Os formatos de relógios e o comportamento da heurística em corridas reais continuam sujeitos a validação.
+
+| Caso | Resultado | Evidência |
+| --- | --- | --- |
+| T01 | Aprovado | Série derivada de registros do FIT, com GPS sintético. |
+| T02 | Aprovado | Série derivada do TCX sem GPS. |
+| T03 | Aprovado | 4 m/s produziram 4:10/km. |
+| T04 | Aprovado | Timestamps duplicados foram consolidados. |
+| T05 | Aprovado | Eventos FIT de pausa interromperam a linha de ritmo. |
+| T06 | Aprovado | Arquivo sem série retornou arrays vazios. |
+| T07 | Aprovado | A FC de 155 bpm permaneceu disponível. |
+| T08 | Aprovado | FC ausente manteve o gráfico vazio. |
+| T09 | Aprovado | 10.000 pontos com extremo e lacuna preservados. |
+| T10 | Aprovado | Chromium exibiu leitura em min/km e bpm ao tocar nos gráficos. |
+| T11 | Aprovado | Dez parciais completas produzidas. |
+| T12 | Aprovado | Últimos 100 m identificados na atividade de 10,10 km. |
+| T13 | Aprovado | Cruzamento de 1 km interpolado entre amostras. |
+| T14 | Aprovado | Volta de 940 m não alterou o cruzamento de 1 km. |
+| T15 | Aprovado | Lacuna, salto e resumo divergente não geraram parcial fictícia. |
+| T16 | Aprovado | Parcial conhecida produziu 5:00/km. |
+| T17 | Aprovado | Parcial de 330 s incluiu 30 s de pausa conhecida. |
+| T18 | Aprovado | FIT binário com CRC, workout_step e vínculo por índice. |
+| T19 | Aprovado | Voltas rápidas separadas de recuperações marcadas. |
+| T20 | Aprovado | Auto-laps de 1 km de ritmo constante não foram selecionados. |
+| T21 | Aprovado | Três tiros identificados em alternância sintética. |
+| T22 | Aprovado | Pico isolado ignorado. |
+| T23 | Aprovado | Treino contínuo sem sugestões. |
+| T24 | Aprovado | Poucas amostras retornaram ausência de sugestão. |
+| T25 | Aprovado | Uma faixa selecionada por limites. |
+| T26 | Aprovado | Duas faixas independentes aceitas. |
+| T27 | Aprovado | Remoção individual no Chromium. |
+| T28 | Aprovado | Seleção sugerida removida e corrigida manualmente no Chromium. |
+| T29 | Aprovado | Limites fracionários interpolados e edição conferida no Chromium. |
+| T30 | Aprovado | Duplicação e interseção rejeitadas. |
+| T31 | Aprovado | Limites invertidos, vazios ou negativos rejeitados. |
+| T32 | Aprovado | A seleção sugerida voltou ao restaurar no Chromium. |
+| T33 | Aprovado | 220 m somados. |
+| T34 | Aprovado | 50 s somados. |
+| T35 | Aprovado | Pace de 50.000/220 s/km. |
+| T36 | Aprovado | Pace combinado diferente da média simples para distâncias diferentes. |
+| T37 | Aprovado | Recuperação fora dos dois intervalos. |
+| T38 | Aprovado | Atividade normalizada idêntica à cópia anterior. |
+| T39 | Aprovado | FC ponderada produziu 151 bpm e ausência ficou indisponível. |
+| T40 | Aprovado | Seleção vazia não produziu totais. |
+| T41 | Aprovado | CTA abriu o Estúdio no Chromium. |
+| T42 | Aprovado | 400 m, 80 s e 200 s/km transferidos no teste de integração. |
+| T43 | Aprovado | Título identificado como 2 × 200 m — Tiros e rótulo de distância específico. |
+| T44 | Aprovado | Transferência sem modificar atividade e referência do treino completo. |
+| T45 | Aprovado | Clean e cor rosa mantidos ao transferir a seleção. |
+| T46 | Aprovado | PNG transparente real com canal alfa. |
+| T47 | Aprovado | PNG Story real de 1080 × 1920. |
+| T48 | Aprovado | PNG Feed real de 1080 × 1350. |
+| T49 | Aprovado | Comparação pixel a pixel dos PNGs locais com o SVG da prévia. Conferência em aparelho físico pendente. |
+| T50 | Aprovado | Subida, descida e rota de uma atividade anterior não foram reutilizadas. |
+| T51 | Aprovado | Suíte manual de distância, tempo e pace passou. |
+| T52 | Aprovado | Parsing binário FIT e CRC passaram. |
+| T53 | Aprovado | Importação TCX e leitura de atributos passaram. |
+| T54 | Aprovado | FIT preservou subida de 36 m e descida de 34 m. |
+| T55 | Aprovado | CTA do treino completo abriu o Estúdio, com GPS no Chromium. |
+| T56 | Aprovado | O percurso real foi renderizado na figurinha do treino completo. |
+| T57 | Aprovado | Recorte de 100 m e aviso de privacidade acionados no Chromium. |
+| T58 | Aprovado | Rascunhos v1/v2/v3 passaram e o de tiros preservou a referência. |
+| T59 | Aprovado | Histórico de digitação, aparência e rota passou. |
+| T60 | Aprovado | 150 testes, lint e build aprovados. |
+
+No Chromium, gráfico, seleção manual e criação da figurinha foram exercitados com toque em 360, 390, 768 e 1280 px sem rolagem horizontal da página. As dimensões e a fidelidade dos PNGs foram verificadas localmente. O aceite em Android/iOS físicos e a validação com arquivos de relógios variados ficam pendentes. Etapas 5 e 6 seguem no planejamento.

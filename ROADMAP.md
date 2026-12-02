@@ -53,8 +53,9 @@
 - [x] Importar FIT e TCX localmente e normalizar unidades e timestamps na Etapa 4A.
 - [x] Integrar atividades normalizadas ao Estúdio na Etapa 4C antecipada.
 - [x] Implementar trajetos GPS reais e privados no Estúdio na Etapa 4D.
-- [ ] Calcular tempo decorrido e tempo em movimento quando verificáveis, ritmo, parciais, elevação, FC e zonas na Etapa 4B.
-- [ ] Implementar gráficos e testes independentes da análise avançada 4B.
+- [x] Implementar gráficos de ritmo e FC, parciais por km e comparação entre trechos na Etapa 4B.1.
+- [x] Implementar sugestões de tiros, seleção manual e figurinha dos estímulos na Etapa 4B.2.
+- [ ] Validar as duas subetapas em aparelhos reais e com diferentes relógios.
 - [x] Documentar metodologia, privacidade e tratamento de GPS opcional.
 
 **Entregue em 4A** — seleção e validação de um arquivo FIT/TCX de até 20 MB, parsing local em Worker, modelo normalizado com proveniência, resumo de distância, tempos identificados, pace, FC e elevação somente quando confiável, avisos de ausência/inconsistência e fluxo para substituir ou limpar a atividade. FIT exige estrutura e CRC válidos; TCX recusa DTD e entidades. O processamento não usa API, conta, banco ou persistência.
@@ -65,7 +66,9 @@
 
 **Etapa 4D — trajeto GPS real no Estúdio** — implementada após a 4C. Coordenadas FIT/TCX válidas viram segmentos SVG proporcionais no lugar da ilustração, com cor, espessura, tamanho, posição, visibilidade, marcadores e recorte de 100/200/500 m nas extremidades. A geometria é efêmera, fica fora de URLs e rascunhos, e usa a mesma composição da prévia e dos PNGs. Atividades sem GPS continuam funcionais e nunca recebem rota fictícia. A validação automatizada e no Chromium sintético foi concluída; prévia Vercel e aparelhos reais permanecem como aceite manual. A ordem é 4A → 4C → 4D → 4B.
 
-**Ainda pendente na Etapa 4** — validação ampla com arquivos reais de diferentes dispositivos e a Etapa 4B de metodologia avançada de elevação/tempo em movimento, parciais, gráficos e zonas cardíacas. A 4B não foi iniciada e a Etapa 4 não está concluída.
+**Etapa 4B** — gráficos consultáveis por toque e teclado, parciais de tempo decorrido, sugestões revisáveis e transferência dos totais dos tiros ao Estúdio. Testes automatizados e validação Chromium registrados no [PROGRESSO.md](PROGRESSO.md).
+
+**Ainda pendente na Etapa 4** — validação ampla com arquivos reais de diferentes dispositivos, metodologia de elevação avançada, tempo em movimento por trecho e zonas cardíacas personalizadas.
 
 **Testes** — equivalência FIT/TCX, pausas presentes e ausentes, FC ausente, lacunas, duplicidade, soma de parciais e uso sem GPS.  
 **Aceite** — cálculos confiáveis e reproduzíveis, com lacunas explicitadas.  
