@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Activity, AlertTriangle, CheckCircle2, FileCheck2, FileUp, HeartPulse, LoaderCircle, LockKeyhole, RotateCcw, Route, Sparkles, Timer, Trash2 } from 'lucide-react'
 import { ActivityImportError, importActivityFile, MAX_ACTIVITY_FILE_BYTES } from './activity-import.ts'
@@ -7,6 +7,8 @@ import type { ActivityMetric, NormalizedActivity } from './activity-types.ts'
 import { createDefaultEditorState, DRAFT_STORAGE_KEY, isMeaningfullyEdited } from './studio-config.ts'
 import { markImportedSession, useStudioSession } from './studio-session.tsx'
 import { extractActivityRoute } from './route-geometry.ts'
+import { buildActivitySeries } from './activity-series.ts'
+import { ActivityCharts } from './activity-charts.tsx'
 
 type ImportState =
   | { status: 'idle'; message: string }
@@ -94,6 +96,7 @@ function EmptyImporter({ inputRef, state, onFile }: {
 }
 
 function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: () => void }) {
+  const series = useMemo(() => buildActivitySeries(activity), [activity])
   const metrics = activity.metrics
   const transferable = canTransferActivityToStudio(activity)
   const durationMetric = metrics.timerSeconds.value !== null ? metrics.timerSeconds : metrics.elapsedSeconds
@@ -132,6 +135,8 @@ function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity:
         <MetricCard label="Descida acumulada" value={metricValue(metrics.descentMeters, formatElevation)} detail={elevationDetail(metrics.descentMeters, activity)} />
       </div>
     </section>
+
+    <ActivityCharts series={series} totalMeters={metrics.distanceMeters.value} />
 
     <section className="panel content-panel" aria-labelledby="activity-origin-title">
       <div className="section-heading"><div><span className="eyebrow">Origem e qualidade</span><h2 id="activity-origin-title">Informações do arquivo</h2></div><FileCheck2 aria-hidden="true" /></div>
@@ -198,7 +203,7 @@ export function Analyses() {
     <div className="page-heading analysis-page-heading">
       <span className="eyebrow"><Route size={17} aria-hidden="true" /> Análises RUNLAB</span>
       <h1>Análise de Corridas</h1>
-      <p>Importe FIT ou TCX para conferir métricas básicas com origem e limitações identificadas.</p>
+      <p>Importe FIT ou TCX para conferir métricas, gráficos e parciais da corrida.</p>
     </div>
     <section className="analysis-privacy panel"><LockKeyhole aria-hidden="true" /><div><h2>Privado por padrão, sem cadastro</h2><p>O arquivo é processado neste navegador, não é enviado para APIs e não é salvo em servidor. Rotas GPS podem revelar locais sensíveis; mapas não são exibidos nesta etapa.</p></div><Timer aria-hidden="true" /></section>
     {state.status === 'success'

@@ -179,6 +179,7 @@ export function normalizeActivity(candidate: ActivityCandidate): NormalizedActiv
     },
     paceTimeBasis,
     samples,
+    ...(candidate.timerEvents?.length ? { timerEvents: candidate.timerEvents } : {}),
     laps: candidate.laps ?? [],
     warnings: [...new Set(warnings)],
   }

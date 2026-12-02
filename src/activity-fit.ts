@@ -187,6 +187,12 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
       position: fitPosition(record),
     }] : []),
     laps,
+    timerEvents: events.flatMap((event) => {
+      const type = event.event_type
+      if (event.event !== 'timer' || !event.timestamp || !Number.isFinite(event.timestamp.getTime())) return []
+      if (type !== 'start' && type !== 'stop' && type !== 'stop_all' && type !== 'stop_disable' && type !== 'stop_disable_all') return []
+      return [{ timestamp: event.timestamp.toISOString(), running: type === 'start' }]
+    }),
     availableFields,
     warnings,
   })
