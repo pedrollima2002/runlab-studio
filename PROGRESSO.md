@@ -1,5 +1,9 @@
 # Progresso do RUNLAB
 
+## Etapa 5A — validação intermediária do Prompt 12
+
+A linha de base `0ddb3ec` incluiu os Prompts 11.1–11.3 e passou com 160 testes, lint e build. A 5A passou com 163 testes, lint e build antes de iniciar a 5B. No Chromium, os três personagens animaram em 360, 390, 768 e 1280 px. Foram exercitados cor, tamanho, posição, visibilidade, PNG transparente, falha simulada, ausência de codec, cancelamento e encerramento das trilhas e do Canvas. Com foto e GPS sintéticos, o ffprobe confirmou H.264 em MP4 1080 × 1920 (4,01 s) e 1080 × 1350 (4,00 s), ambos com taxa nominal de 30 fps. A gravação é local e requer suporte real a MediaRecorder MP4 H.264 e captura do Canvas. Navegadores em aparelhos físicos e importação pelo Instagram ainda não foram verificados.
+
 **Etapa 1 — Interface visual e fundação. Status: em validação.**
 
 - [x] Início, Estúdio, Análises, Histórico, Perfil, Entrar e 404 navegáveis.

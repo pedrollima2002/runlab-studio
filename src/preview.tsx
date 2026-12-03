@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { characterSvg } from './character.ts'
 import { demo, metrics } from './demo'
 import { createExportSvg, type ExportFormat } from './export-engine'
 import type { StickerData } from './sticker-data'
@@ -83,6 +84,36 @@ export function Sticker({
     '--photo-gradient-bottom': photoGradient * (cleanPhoto ? .78 : 1),
   } as CSSProperties
   const composition = createExportSvg(data, { ...selectedAppearance, template }, format, { hasPhoto: Boolean(photo) })
+  const preview = useRef<HTMLDivElement>(null)
+  const character = data.character
+  useEffect(() => {
+    if (!character?.visible) return
+    const target = preview.current?.querySelector('[data-character]')
+    if (!target) return
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    let frame = 0
+    let last = -1
+    const start = performance.now()
+    const tick = (now: number) => {
+      const index = Math.floor((now - start) * .03)
+      if (index !== last) {
+        target.innerHTML = characterSvg(character, index / 30 * character.speed)
+        last = index
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    const sync = () => {
+      cancelAnimationFrame(frame)
+      if (preference.matches) target.innerHTML = characterSvg(character, 0)
+      else {
+        last = -1
+        frame = requestAnimationFrame(tick)
+      }
+    }
+    sync()
+    preference.addEventListener('change', sync)
+    return () => { cancelAnimationFrame(frame); preference.removeEventListener('change', sync) }
+  }, [character, composition.svg])
 
   return <article
     aria-label={`Figurinha ${template}`}
@@ -95,7 +126,7 @@ export function Sticker({
         <span className="photo-darkness" />
         <span className="photo-gradient" />
       </div>}
-      <div aria-hidden="true" className="sticker-composition" dangerouslySetInnerHTML={{ __html: composition.svg }} />
+      <div ref={preview} aria-hidden="true" className="sticker-composition" dangerouslySetInnerHTML={{ __html: composition.svg }} />
     </div>
     <span className="sr-only">{data.title}. {data.metrics.map((metric) => `${metric.label}: ${metric.value} ${metric.unit}`).join('. ')}</span>
     {showSafeArea && <span className="safe-area-guide" aria-hidden="true" />}

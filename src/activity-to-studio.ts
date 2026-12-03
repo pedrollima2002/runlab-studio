@@ -110,6 +110,7 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
       },
     },
     routeAppearance: { ...base.routeAppearance },
+    ...(base.character ? { character: { ...base.character } } : {}),
     provenance: { kind: 'imported', edited: false, reference },
   }
 }

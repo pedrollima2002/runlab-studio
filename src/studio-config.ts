@@ -1,3 +1,5 @@
+import { isCharacter, type Character } from './character.ts'
+
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
 export type PreviewMode = 'transparent' | 'full'
@@ -59,6 +61,7 @@ export type RouteAppearance = {
 }
 
 export type EditorState = {
+  character?: Character | null
   activity: ActivityData
   appearance: Appearance
   routeAppearance: RouteAppearance
@@ -216,7 +219,8 @@ export function editorHistoryReducer(history: EditorHistory, action: HistoryActi
 }
 
 export function restoreDefaultAppearance(state: EditorState): EditorState {
-  return { ...state, appearance: createDefaultEditorState().appearance }
+  const { character, ...rest } = state
+  return { ...rest, appearance: createDefaultEditorState().appearance, ...(character !== undefined ? { character: null } : {}) }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -290,6 +294,7 @@ function isProvenance(value: unknown): value is ActivityProvenance {
 function isEditorState(value: unknown): value is EditorState {
   if (!isRecord(value) || !isActivityData(value.activity) || !isAppearance(value.appearance) || !isRouteAppearance(value.routeAppearance) || !isProvenance(value.provenance)) return false
 
+  if (value.character !== undefined && value.character !== null && !isCharacter(value.character)) return false
   const { activity, appearance } = value
   return appearance.visibility.distance
     || appearance.visibility.duration

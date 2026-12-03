@@ -40,6 +40,8 @@ import {
 } from './studio-config'
 import { clearImportedSessionMark, importedSessionWasLost, useStudioSession } from './studio-session'
 import { createRouteDrawing } from './route-geometry'
+import { characterNames, defaultCharacter, type CharacterKind } from './character.ts'
+import { renderVideo, videoMimeType } from './video-export.ts'
 
 const metricLabels: Record<MetricKey, string> = {
   distance: 'Distância',
@@ -56,7 +58,7 @@ const layoutOptions: { value: StickerLayout; label: string; description: string 
 ]
 
 type DraftStartup = { pending: EditorState | null; hasStored: boolean; message: string }
-type ExportStatus = { state: 'idle' | 'processing' | 'success' | 'error'; message: string }
+type ExportStatus = { state: 'idle' | 'processing' | 'success' | 'error'; message: string; video?: boolean }
 type PhotoStatus = { state: 'idle' | 'processing' | 'success' | 'error'; message: string }
 
 function loadDraftStartup(): DraftStartup {
@@ -95,6 +97,8 @@ export function Studio() {
   const [visibilityMessage, setVisibilityMessage] = useState('')
   const [exportFormat, setExportFormat] = useState<ExportFormat>('story')
   const [exportStatus, setExportStatus] = useState<ExportStatus>({ state: 'idle', message: '' })
+  const videoAbort = useRef<AbortController | null>(null)
+  const [supportsVideo] = useState(() => Boolean(videoMimeType()))
   const [photoAsset, setPhotoAsset] = useState<PhotoAsset | null>(null)
   const [photoAdjustments, setPhotoAdjustments] = useState<PhotoAdjustments>(defaultPhotoAdjustments)
   const [photoStatus, setPhotoStatus] = useState<PhotoStatus>({ state: 'idle', message: '' })
@@ -102,11 +106,12 @@ export function Studio() {
   const dragState = useRef<{ pointerId: number; x: number; y: number; focalX: number; focalY: number } | null>(null)
   const dragFrame = useRef<number | null>(null)
   const pendingFocus = useRef<{ focalX: number; focalY: number } | null>(null)
-  const { activity, appearance, routeAppearance } = history.present
+  const { activity, appearance, routeAppearance, character } = history.present
   const importedProvenance = history.present.provenance.kind === 'imported' ? history.present.provenance : null
   const isIntervals = importedProvenance?.reference.intervalRepetitions !== undefined
   const hasIntervalCorrections = importedProvenance?.reference.manuallyCorrectedIntervals === true
   const importedMetricsLocked = Boolean(importedProvenance && !importedProvenance.edited)
+  useEffect(() => () => videoAbort.current?.abort(), [])
 
   useEffect(() => {
     setSessionEditorState(history.present)
@@ -182,6 +187,7 @@ export function Studio() {
   ]
 
   const stickerData: StickerData = {
+    character,
     title: activity.title.trim() || 'Sua corrida',
     date: formatActivityDate(activity.date),
     metrics: allMetrics.filter((metric) => appearance.visibility[metric.key]),
@@ -423,6 +429,29 @@ export function Studio() {
       }
       const reason = error instanceof Error ? error.message : 'Falha inesperada ao compartilhar.'
       setExportStatus({ state: 'error', message: `Não foi possível compartilhar. ${reason} Use o download como alternativa.` })
+    }
+  }
+
+  async function exportAnimation() {
+    if (exportFormat === 'transparent' || exportStatus.state === 'processing' || videoAbort.current) return
+    if (!character?.visible || !calculation.ok || !heartRateValid || !elevationValid || !confirmRoutePrivacy()) return
+    const controller = new AbortController()
+    videoAbort.current = controller
+    setExportStatus({ state: 'processing', video: true, message: 'Preparando o vídeo… Mantenha esta aba visível.' })
+    try {
+      const result = await renderVideo(stickerData, appearance, exportFormat, activity.distance, currentPhotoComposition(), {
+        signal: controller.signal,
+        onProgress: ratio => setExportStatus({ state: 'processing', video: true, message: `Gravando MP4 · ${Math.round(ratio * 100)}%` }),
+      })
+      downloadExport(result)
+      setExportStatus({ state: 'success', message: `${result.filename} pronto (${result.width} × ${result.height} px).` })
+    } catch (error) {
+      const canceled = error instanceof DOMException && error.name === 'AbortError'
+      setExportStatus({ state: canceled ? 'idle' : 'error', message: canceled
+        ? 'Exportação cancelada.'
+        : error instanceof Error ? error.message : 'Não foi possível exportar o MP4.' })
+    } finally {
+      videoAbort.current = null
     }
   }
 
@@ -786,6 +815,38 @@ export function Studio() {
           </div>
         </Group>
 
+        <Group title="Personagem animado">
+          <fieldset className="field-grid" disabled={exportStatus.state === 'processing'}>
+            <label className="field">Personagem
+              <select aria-label="Personagem" value={character?.kind ?? ''} onChange={event => {
+                const kind = event.target.value as CharacterKind | ''
+                dispatchHistory({ type: 'update', next: { ...history.present, character: kind ? { ...defaultCharacter, ...character, kind, visible: true } : null } })
+              }}>
+                <option value="">Nenhum</option>
+                {Object.entries(characterNames).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+              </select>
+            </label>
+            {character && <>
+              <label className="field">Cor do personagem
+                <input type="color" value={character.color} onChange={event => dispatchHistory({ type: 'update', next: { ...history.present, character: { ...character, color: event.target.value } } })} />
+              </label>
+              {([
+                ['size', 'Tamanho do personagem', 72, 240, 1],
+                ['x', 'Posição horizontal do personagem', 0, 1, .01],
+                ['y', 'Posição vertical do personagem', 0, 1, .01],
+                ['speed', 'Velocidade do personagem', .6, 1.6, .05],
+              ] as const).map(([key, label, min, max, step]) => <label className="range-field" key={key}>{label}
+                <input type="range" min={min} max={max} step={step} value={character[key]} onChange={event => dispatchHistory({
+                  type: 'update', group: `character-${key}`, next: { ...history.present, character: { ...character, [key]: Number(event.target.value) } },
+                })} onBlur={endTyping} onPointerUp={endTyping} onPointerCancel={endTyping} />
+              </label>)}
+              <label className="save-toggle"><input type="checkbox" checked={character.visible} onChange={event => dispatchHistory({
+                type: 'update', next: { ...history.present, character: { ...character, visible: event.target.checked } },
+              })} /> Mostrar personagem</label>
+            </>}
+          </fieldset>
+        </Group>
+
         <Group title="Exportação" open>
           <fieldset disabled={exportStatus.state === 'processing'}>
             <legend className="export-legend">Escolha o formato</legend>
@@ -800,6 +861,15 @@ export function Studio() {
               </label>
             })}</div>
           </fieldset>
+          {character?.visible && <>
+            <button type="button" className="button export-button" onClick={exportAnimation}
+              disabled={!supportsVideo || exportFormat === 'transparent' || exportStatus.state === 'processing' || !calculation.ok || !heartRateValid || !elevationValid}>
+              Baixar MP4 animado
+            </button>
+            {!supportsVideo && <p className="field-help">Este navegador não disponibiliza gravação MP4 H.264. Você pode baixar PNG.</p>}
+            {supportsVideo && exportFormat === 'transparent' && <p className="field-help">Escolha Story ou Feed para baixar MP4.</p>}
+          </>}
+          {exportStatus.state === 'processing' && exportStatus.video && <button type="button" className="button export-button" onClick={() => videoAbort.current?.abort()}>Cancelar vídeo</button>}
           <button
             className="button primary export-button"
             disabled={exportStatus.state === 'processing' || !calculation.ok || !heartRateValid || !elevationValid}
@@ -807,7 +877,7 @@ export function Studio() {
             type="button"
           >
             {exportStatus.state === 'processing'
-              ? <><LoaderCircle className="spin" size={18} aria-hidden="true" />Gerando PNG…</>
+              ? <><LoaderCircle className="spin" size={18} aria-hidden="true" />Exportação em andamento…</>
               : <><Download size={18} aria-hidden="true" />Baixar {exportFormatDetails[exportFormat].label}</>}
           </button>
           <button
