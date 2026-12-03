@@ -44,6 +44,8 @@ import { characterNames, defaultCharacter, type CharacterKind } from './characte
 import { renderVideo, videoMimeType } from './video-export.ts'
 import { ModelLibrary } from './model-library.tsx'
 import { applyModelStyle } from './studio-models.ts'
+import { applyReadyModel, readyModels } from './ready-models.ts'
+import { ReadyLibrary } from './ready-library.tsx'
 
 const metricLabels: Record<MetricKey, string> = {
   distance: 'Distância',
@@ -192,7 +194,7 @@ export function Studio() {
     character,
     title: activity.title.trim() || 'Sua corrida',
     date: formatActivityDate(activity.date),
-    metrics: allMetrics.filter((metric) => appearance.visibility[metric.key]),
+    metrics: allMetrics.filter((metric) => appearance.visibility[metric.key] && (!appearance.preset || metric.value !== '—')),
     ...(importedProvenance
       ? { route: sessionRoute && routeDrawing ? { drawing: routeDrawing, appearance: routeAppearance } : null }
       : {}),
@@ -496,7 +498,7 @@ export function Studio() {
             template={appearance.template}
           />
         </div>
-        <p aria-live="polite">{appearance.template} · {exportFormatDetails[exportFormat].description}{photoAsset && exportFormat === 'transparent' ? ' · a foto fica preservada, mas não entra neste PNG' : ''}</p>
+        <p aria-live="polite">{appearance.preset ? readyModels[appearance.preset].name : appearance.template} · {exportFormatDetails[exportFormat].description}{photoAsset && exportFormat === 'transparent' ? ' · a foto fica preservada, mas não entra neste PNG' : ''}</p>
       </aside>
 
       <div className="controls" aria-label="Controles do estúdio">
@@ -815,6 +817,13 @@ export function Studio() {
               <p aria-live="polite" className="field-error visibility-message">{visibilityMessage}</p>
             </fieldset>
           </div>
+        </Group>
+
+        <Group title="Modelos prontos">
+          <ReadyLibrary appearance={appearance} data={{ ...stickerData, metrics: allMetrics.filter(metric => metric.value !== '—') }} available={availableMetrics}
+            routeAvailable={Boolean(routeDrawing?.paths.length)} intervalsAvailable={false}
+            onApply={preset => dispatchHistory({ type: 'update', next: applyReadyModel(history.present, preset, availableMetrics) })}
+            onReset={() => updateAppearance({ ...appearance, preset: undefined })} />
         </Group>
 
         <Group title="Modelos personalizados">

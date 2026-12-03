@@ -8,6 +8,7 @@ import {
   templateDefaults,
   textColors,
   type AccentColor,
+  type Appearance,
   type MetricKey,
   type PreviewMode,
   type StickerLayout,
@@ -23,7 +24,7 @@ export type StickerPhoto = {
   gradient: number
 }
 
-type StickerAppearance = {
+type StickerAppearance = Pick<Appearance, 'preset'> & {
   accentColor: AccentColor
   textColor: TextColor
   layout: StickerLayout

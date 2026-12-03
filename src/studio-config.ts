@@ -1,5 +1,6 @@
 import { isCharacter, type Character } from './character.ts'
 import { isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
+import { isReadyModel, type ReadyModel } from './ready-models.ts'
 
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
@@ -42,6 +43,7 @@ export type ActivityProvenance =
 export type MetricVisibility = Record<MetricKey, boolean>
 
 export type Appearance = {
+  preset?: ReadyModel
   template: Template
   accentColor: AccentColor
   textColor: TextColor
@@ -250,6 +252,7 @@ export function isAppearance(value: unknown): value is Appearance {
   const visibility = value.visibility
   const metricKeys: MetricKey[] = ['distance', 'duration', 'pace', 'heartRate', 'elevation']
   return templates.includes(value.template as Template)
+    && (value.preset === undefined || isReadyModel(value.preset))
     && Object.hasOwn(accentColors, value.accentColor as PropertyKey)
     && Object.hasOwn(textColors, value.textColor as PropertyKey)
     && ['centered', 'left', 'featured'].includes(value.layout as string)

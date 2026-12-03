@@ -17,8 +17,8 @@ type Style = {
 }
 export type SavedModel = { id: string; name: string; style: Style }
 
-function appearanceOf({ template, accentColor, textColor, mode, layout, visibility }: Appearance): Appearance {
-  return { template, accentColor, textColor, mode, layout, visibility: {
+function appearanceOf({ template, accentColor, textColor, mode, layout, visibility, preset }: Appearance): Appearance {
+  return { template, accentColor, textColor, mode, layout, ...(preset ? { preset } : {}), visibility: {
     distance: visibility.distance, duration: visibility.duration, pace: visibility.pace,
     heartRate: visibility.heartRate, elevation: visibility.elevation,
   } }

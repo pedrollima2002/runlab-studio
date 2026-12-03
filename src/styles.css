@@ -275,6 +275,8 @@ details[open] > summary svg { transform: rotate(180deg); }
 .model-card .sticker { width: min(100%, 7.5rem); justify-self: center; }
 .model-card .sticker-composition { position: absolute; inset: 0; }
 .model-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ready-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.ready-grid .button[aria-pressed="true"] { border-color: var(--accent); }
 .interval-correction-dialog { width: min(calc(100% - 24px), 27rem); max-height: calc(100dvh - 24px); margin: auto; padding: 1rem; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 1rem; color: inherit; background: #161b22; }
 .interval-correction-dialog[open] { display: grid; gap: .65rem; }
 .interval-correction-dialog::backdrop { background: #080a0cbb; }
