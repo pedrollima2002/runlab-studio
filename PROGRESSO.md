@@ -508,3 +508,21 @@ A detecção prioriza marcações FIT e voltas com recuperação marcada. A sér
 | T50 | Aprovado | 154 testes, ESLint, TypeScript e Vite. |
 
 O navegador foi exercitado com fixtures sintéticas. O aceite em aparelho físico e os resultados do FIT pessoal do Zepp permanecem pendentes.
+
+## Correção do Prompt 11.2 — total dos tiros e liberação da figurinha
+
+A produção da Vercel apontava para o merge `31a45a4` da 11.1. O código exigia distância em todos os tiros, mas o aviso não dizia qual deles bloqueava a figurinha. Um tiro isolado com distância calculável, como o sexto do relato, é compatível com o total indisponível. O arquivo pessoal, os seis limites e as versões carregadas nos dispositivos do relato não estavam disponíveis para comparar. A seleção em Análises fica em memória. O repositório não registra service worker e o build usa nomes de recursos com hash. Não houve evidência para atribuir a causa ao cache ou ao navegador.
+
+A reprodução usa um FIT binário sintético sem distância por registro e seis estímulos. Ao retirar GPS e velocidade de um registro dentro do terceiro tiro, surgem dois segundos sem cobertura de distância, enquanto o sexto permanece válido. O total agora registra quais tiros têm distância ou tempo inválidos. Cada tiro bloqueante mostra a causa e, para distância, o percentual de cobertura. A tabela e o botão usam os mesmos totais. A seleção inteira permanece disponível para revisão, ajuste ou remoção. Distâncias de fontes diferentes são somadas quando válidas; o pace divide o tempo selecionado pela distância selecionada, sem arredondamento intermediário.
+
+| Casos | Resultado | Evidência |
+| --- | --- | --- |
+| T01–T02 | Aprovados | Um e seis tiros válidos com agregação e exportação disponíveis. |
+| T03–T06 | Aprovados | Lacuna no terceiro de seis, distância zero, undefined e NaN bloqueiam e identificam o tiro afetado. |
+| T07–T09 | Aprovados | GPS, velocidade integrada e soma de ambas as fontes. |
+| T10–T12 | Aprovados | Tempo e distância apenas dos estímulos, com ritmo ponderado. |
+| T13–T17 | Aprovados | Remoção e ajuste recalculam; a interface informa o bloqueio e reabilita o botão após a correção. |
+| T18–T19 | Aprovados em Chromium | A mesma fixture, seleção e build produziram os mesmos totais em 360, 390, 768 e 1280 px. Clique e toque em perfil móvel abriram o Estúdio. |
+| T20 | Aprovado em Chromium | Contagem, distância, tempo, ritmo e FC conferidos na prévia do Estúdio. Story, Feed e PNG transparente foram baixados e validados quanto ao formato, dimensões fixas ou canal alfa. |
+
+Linha de base com 154 testes e entrega com 158 testes, lint e build aprovados. A suíte inclui regressões de FIT, TCX, GPS, gráficos, parciais e seleção manual. Chrome Android em aparelho físico e Samsung Internet não foram executados.

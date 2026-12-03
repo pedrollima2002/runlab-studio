@@ -4,7 +4,7 @@ import { canExportIntervals, detectIntervals, replaceInterval, summarizeInterval
 import { chartPath, distanceSourceLabel, timeAtDistance, type ActivitySeries } from './activity-series.ts'
 import type { NormalizedActivity } from './activity-types.ts'
 
-const km = (meters: number | null) => meters === null ? 'Indisponível' : `${(meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km`
+const km = (meters: number | null) => meters === null || !Number.isFinite(meters) ? 'Indisponível' : `${(meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km`
 const pace = (value: number | null) => value === null ? 'Indisponível' : formatChartPace(value)
 const bpm = (value: number | null) => value === null ? '—' : `${Math.round(value)} bpm`
 const suggestedSources = { marked: 'Marcações do arquivo', laps: 'Voltas e recuperação marcada', pace: 'Alternância de velocidade nas amostras', none: '' }
@@ -30,6 +30,7 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
   const serial = useRef(0)
   const totals = useMemo(() => summarizeIntervals(selection), [selection])
   const exportable = canExportIntervals(totals)
+  const blockedNumbers = selection.flatMap((item, index) => totals?.issues.some(issue => issue.id === item.id) ? [index + 1] : [])
   const canAddRange = series.edges.some(edge => edge.continuous)
   const hasDistance = series.edges.some(edge => edge.from !== undefined && edge.to !== undefined && edge.to > edge.from)
   const paceLine = useMemo(() => chartPath(series.pace, p => p.seconds / series.end * 600, p => Math.min(74, p.value / 12)), [series])
@@ -128,6 +129,11 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
     {selection.length > 0 && <ol className="selected-intervals">
       {selection.map(({ id, measured }, index) => <li key={id}>
         <span><strong>Tiro {index + 1}</strong> · {formatChartTime(measured.start)}–{formatChartTime(measured.end)}<br />{km(measured.meters)} · {formatChartTime(measured.seconds)} · {pace(measured.pace)}{measured.heartRate !== null && ` · ${bpm(measured.heartRate)}`}{measured.meters !== null && <small className="muted"> · {measured.distanceSources.map(source => distanceSourceLabel[source]).join(' + ')}</small>}</span>
+        {totals?.issues.some(issue => issue.id === id) && <p className="field-error">
+          {totals.issues.some(issue => issue.id === id && issue.reason === 'distance')
+            ? `Tiro ${index + 1}: ${measured.meters === 0 ? 'distância zero' : 'distância insuficiente para calcular o pace'}. Cobertura de distância: ${Math.min(100, Math.floor(measured.distanceCoverageSeconds / measured.seconds * 100))}%.`
+            : `Tiro ${index + 1}: duração inválida.`} Ajuste os limites ou remova este tiro.
+        </p>}
         <div className="interval-actions">
           <button className="button" aria-label={`Editar trecho ${index + 1}`} type="button" onClick={() => { setBasis('time'); setEditing(id); setStart(String(measured.start)); setEnd(String(measured.end)); setMessage(''); startRef.current?.focus() }}>Ajustar</button>
           <button className="button" aria-label={`Remover trecho ${index + 1}`} type="button" onClick={() => toggleCandidate(id, measured)}>Remover</button>
@@ -147,7 +153,9 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
       {totals
         ? exportable
           ? 'Os totais incluem os trechos selecionados. A média de FC depende da cobertura de amostras.'
-          : totals.meters === null ? 'A seleção tem tempo calculável. A figurinha exige também distância e ritmo. Ajuste os limites para um trecho com cobertura de distância.' : 'A seleção precisa de duração e distância positivas para gerar a figurinha. Ajuste os limites dos trechos.'
+          : blockedNumbers.length
+            ? `Revise ${blockedNumbers.length === 1 ? 'o tiro' : 'os tiros'} ${blockedNumbers.join(', ')}. Use Ajustar ou Remover para liberar a figurinha.`
+            : 'Os totais precisam de distância e tempo representáveis no Estúdio. Ajuste os limites dos trechos.'
         : canAddRange
           ? 'Nenhum tiro selecionado. Marque uma volta disponível ou informe o início e o fim de um tiro e clique em Adicionar trecho.'
           : 'O arquivo não tem registros temporais suficientes para selecionar tiros.'}

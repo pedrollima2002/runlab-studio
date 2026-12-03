@@ -12,6 +12,7 @@ export type IntervalCandidate = {
   intensitySource?: ActivityLap['intensitySource']
 }
 export type IntervalSelection = { id: string; measured: MeasuredRange }
+export type IntervalIssue = { id: string; reason: 'distance' | 'time' }
 export type IntervalTotals = {
   repetitions: number
   meters: number | null
@@ -21,10 +22,17 @@ export type IntervalTotals = {
   heartRate: number | null
   maximumHeartRate: number | null
   uniformMeters: number | null
+  issues: IntervalIssue[]
 }
 export type ExportableIntervals = IntervalTotals & { meters: number; pace: number }
+function positiveFinite(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
 export function canExportIntervals(totals: IntervalTotals | null): totals is ExportableIntervals {
-  return totals !== null && totals.meters !== null && totals.pace !== null && totals.meters >= .0005 && totals.seconds >= .5
+  // The editor rounds to whole seconds and millionths of a kilometer.
+  return totals !== null && totals.repetitions > 0 && totals.issues.length === 0
+    && positiveFinite(totals.meters) && totals.meters >= .0005
+    && positiveFinite(totals.seconds) && totals.seconds >= .5 && positiveFinite(totals.pace)
 }
 type DetectionRun = TimeRange & { kind: 'fast' | 'slow' | 'gap' }
 
@@ -132,14 +140,22 @@ export function summarizeIntervals(selection: IntervalSelection[]): IntervalTota
   if (!selection.length) return null
   const ranges = selection.map(item => item.measured)
   if (separated(ranges).length !== ranges.length) return null
-  const meters = ranges.every(row => row.meters !== null) ? ranges.reduce((total, row) => total + row.meters!, 0) : null
+  const issues: IntervalIssue[] = []
+  for (const { id, measured } of selection) {
+    if (!positiveFinite(measured.meters)) issues.push({ id, reason: 'distance' })
+    if (!positiveFinite(measured.seconds)) issues.push({ id, reason: 'time' })
+  }
+  const sumMeters = ranges.reduce((total, row) => total + (row.meters ?? 0), 0)
+  const meters = issues.some(issue => issue.reason === 'distance') || !positiveFinite(sumMeters) ? null : sumMeters
   const seconds = ranges.reduce((total, row) => total + row.seconds, 0)
+  const combinedPace = meters !== null && positiveFinite(seconds) ? seconds * 1000 / meters : null
   const heartSeconds = ranges.reduce((total, row) => total + row.heartCoverageSeconds, 0)
-  const hasHeartCoverage = heartSeconds >= seconds * .8
+  const hasHeartCoverage = positiveFinite(seconds) && positiveFinite(heartSeconds) && heartSeconds >= seconds * .8
   const uniform = ranges[0].meters
-  const sameDistance = uniform !== null && ranges.every(row => row.meters !== null && Math.abs(row.meters - uniform) < 1)
+  const sameDistance = meters !== null && positiveFinite(uniform) && ranges.every(row => positiveFinite(row.meters) && Math.abs(row.meters - uniform) < 1)
   return {
-    repetitions: ranges.length, meters, seconds, pace: meters ? seconds * 1000 / meters : null,
+    repetitions: ranges.length, meters, seconds, pace: issues.length === 0 && positiveFinite(combinedPace) ? combinedPace : null,
+    issues,
     distanceSources: [...new Set(ranges.flatMap(row => row.distanceSources))],
     heartRate: hasHeartCoverage ? ranges.reduce((total, row) => total + (row.heartRate ?? 0) * row.heartCoverageSeconds, 0) / heartSeconds : null,
     maximumHeartRate: hasHeartCoverage ? ranges.reduce((max, row) => Math.max(max, row.maximumHeartRate ?? 0), 0) : null,
