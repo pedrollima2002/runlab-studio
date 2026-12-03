@@ -1,5 +1,29 @@
 # Progresso do RUNLAB
 
+## Etapa 5A — validação intermediária do Prompt 12
+
+A linha de base `0ddb3ec` incluiu os Prompts 11.1–11.3 e passou com 160 testes, lint e build. A 5A passou com 163 testes, lint e build antes de iniciar a 5B. No Chromium, os três personagens animaram em 360, 390, 768 e 1280 px. Foram exercitados cor, tamanho, posição, visibilidade, PNG transparente, falha simulada, ausência de codec, cancelamento e encerramento das trilhas e do Canvas. Com foto e GPS sintéticos, o ffprobe confirmou H.264 em MP4 1080 × 1920 (4,01 s) e 1080 × 1350 (4,00 s). A gravação é local e requer suporte real a MediaRecorder MP4 H.264 e captura do Canvas. Navegadores em aparelhos físicos e importação pelo Instagram ainda não foram verificados.
+
+## Etapas 5A e 5B — validação da entrega
+
+Prévia e vídeo usam a mesma geometria vetorial por fase. O vídeo rasteriza fundo, foto, métricas e rota uma vez e reutiliza a base. O alvo é 30 fps. A captura em tempo real pode entregar menos quadros em dispositivos lentos (por exemplo, 25,44 fps médios em uma gravação Story local). Duas superfícies RGBA Story ocupam cerca de 16 MiB antes do encoder, além da foto e dos fragmentos do vídeo. A automação verificou que a superfície de captura e suas trilhas foram liberadas após concluir ou cancelar. O teste de comparação em Story mostrou SSIM de 0,9947 na região estática com foto e rota. PNG usa a pose de fase zero.
+
+A biblioteca usa uma lista versionada e validada no localStorage, com até 30 modelos. Somente as propriedades visuais são copiadas. A aplicação entra no histórico do editor e mantém a atividade, a rota corrente e seus limites de privacidade. Preferências de foto e formato viajam com o estilo. A mídia permanece temporária. Modelos locais ficam separados de rascunhos.
+
+| Casos do Prompt 12 | Resultado e evidência |
+| --- | --- |
+| T01–T03, T15 | Aprovados em testes de pose cíclica e pela atualização de quadros no Chromium. |
+| T04–T10 | Aprovados para cor, tamanho, posição, ocultação, troca, métricas e layout em 360/390/768/1280 px. |
+| T11–T14 | Story e Feed H.264, dimensões e duração confirmadas por ffprobe. |
+| T16–T19 | SVG canônico, região estática comparada a PNG (SSIM 0,9947), foto e GPS na gravação. |
+| T20–T22 | Ausência de codec, exceção do codificador, cancelamento e liberação de trilhas/canvas exercitados no Chromium. |
+| T23–T29 | Salvar, nomear, aplicar, renomear, duplicar, excluir e atualizar no Chromium. |
+| T30–T38 | Cores, posições, animação, ausência de dados esportivos/GPS e separação dos rascunhos validadas. Reutilização com FIT e tiros, recarga e erro de quota exercitados no Chromium. |
+| T39–T49 | Editor manual, FIT/TCX, gráficos, parciais, intervalados, Wheel Picker, rota, privacidade e PNG exercitados em testes unitários e Chromium. |
+| T50–T52 | Desfazer/refazer, 166 testes, lint, tipos e build aprovados. |
+
+Os testes de interface usaram Chromium com viewports emulados, e dados sintéticos. Chrome Android, Samsung Internet, Safari iOS em aparelhos e o Instagram ficam pendentes. A Etapa 5C está apenas no roadmap.
+
 **Etapa 1 — Interface visual e fundação. Status: em validação.**
 
 - [x] Início, Estúdio, Análises, Histórico, Perfil, Entrar e 404 navegáveis.

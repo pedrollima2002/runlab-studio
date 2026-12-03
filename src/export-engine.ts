@@ -1,4 +1,5 @@
 import type { StickerData, StickerMetric } from './sticker-data.ts'
+import { characterMarkup } from './character.ts'
 import { accentColors, textColors, type Appearance, type Template } from './studio-config.ts'
 import { calculatePhotoPlacement, normalizePhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 
@@ -212,7 +213,7 @@ export function createExportSvg(
   return {
     width,
     height,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${bg}${content}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${bg}${content}${characterMarkup(data.character, width, height)}</svg>`,
   }
 }
 
@@ -302,13 +303,12 @@ function cropTransparentCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   return cropped
 }
 
-export async function renderExport(
+export async function renderComposition(
   data: StickerData,
   appearance: Appearance,
   format: ExportFormat,
-  distance: string,
   photo?: PhotoComposition,
-): Promise<ExportResult> {
+): Promise<HTMLCanvasElement> {
   if (!document.createElement('canvas').getContext) throw new Error('Exportação por Canvas não é suportada neste navegador.')
   await document.fonts?.ready
   const includesPhoto = Boolean(photo && format !== 'transparent')
@@ -321,6 +321,17 @@ export async function renderExport(
   if (!context) throw new Error('Canvas 2D indisponível neste navegador.')
   if (photo && includesPhoto) drawPhotoComposition(context, photo, plan.width, plan.height, appearance.template)
   context.drawImage(image, 0, 0, plan.width, plan.height)
+  return canvas
+}
+
+export async function renderExport(
+  data: StickerData,
+  appearance: Appearance,
+  format: ExportFormat,
+  distance: string,
+  photo?: PhotoComposition,
+): Promise<ExportResult> {
+  const canvas = await renderComposition(data, appearance, format, photo)
   const output = format === 'transparent' ? cropTransparentCanvas(canvas) : canvas
   const blob = await canvasToBlob(output)
   if (blob.type !== 'image/png' || blob.size < 1_000) throw new Error('O arquivo PNG gerado é inválido ou está vazio.')
