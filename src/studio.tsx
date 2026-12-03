@@ -80,8 +80,10 @@ function loadDraftStartup(): DraftStartup {
   }
 }
 
-function Group({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
-  return <details className="panel" open={open}>
+function Group({ title, children, open = false, onToggle }: {
+  title: string; children: ReactNode; open?: boolean; onToggle?: (expanded: boolean) => void
+}) {
+  return <details className="panel" open={open} onToggle={event => onToggle?.(event.currentTarget.open)}>
     <summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary>
     <div className="group-body">{children}</div>
   </details>
@@ -101,6 +103,7 @@ export function Studio() {
     : draftStartup.message)
   const [visibilityMessage, setVisibilityMessage] = useState('')
   const [shotPage, setShotPage] = useState(0)
+  const [readyExpanded, setReadyExpanded] = useState(false)
   const [exportStatus, setExportStatus] = useState<ExportStatus>({ state: 'idle', message: '' })
   const videoAbort = useRef<AbortController | null>(null)
   const [supportsVideo] = useState(() => Boolean(videoMimeType()))
@@ -497,6 +500,10 @@ export function Studio() {
           onPointerUp={endPhotoDrag}
         >
           <Sticker
+            characterEditor={exportStatus.state !== 'processing' ? {
+              onMove: position => dispatchHistory({ type: 'character-gesture', position }),
+              onEnd: endTyping,
+            } : undefined}
             appearance={{ ...appearance, mode: exportFormat === 'transparent' ? 'transparent' : 'full' }}
             data={stickerData}
             format={exportFormat}
@@ -506,6 +513,7 @@ export function Studio() {
           />
         </div>
         <p aria-live="polite">{appearance.preset ? readyModels[appearance.preset].name : appearance.template} · {exportFormatDetails[exportFormat].description}{photoAsset && exportFormat === 'transparent' ? ' · a foto fica preservada, mas não entra neste PNG' : ''}</p>
+        {character?.visible && <p className="field-help">Arraste o personagem ou use dois dedos para redimensioná-lo.</p>}
       </aside>
 
       <div className="controls" aria-label="Controles do estúdio">
@@ -778,7 +786,10 @@ export function Studio() {
               aria-pressed={appearance.template === template}
               className={appearance.template === template ? 'current-template' : ''}
               key={template}
-              onClick={() => updateAppearance(selectTemplate(appearance, template))}
+              onClick={() => updateAppearance({
+                ...selectTemplate(appearance, template),
+                ...(appearance.preset === 'intervals' ? { shots: { ...shotStyle, background: 'template' } } : {}),
+              })}
               type="button"
             >
               <span className={`sample sample-${template.toLowerCase()}`} aria-hidden="true"><span>10,00</span></span>{template}
@@ -826,23 +837,23 @@ export function Studio() {
           </div>
         </Group>
 
-        <Group title="Modelos prontos">
-          <ReadyLibrary appearance={appearance} data={{ ...stickerData, shotPage: 0, metrics: allMetrics.filter(metric => metric.value !== '—') }} available={availableMetrics}
+        <Group title="Modelos prontos" open={readyExpanded} onToggle={setReadyExpanded}>
+          {readyExpanded && <ReadyLibrary appearance={appearance} data={{ ...stickerData, shotPage: 0, metrics: allMetrics.filter(metric => metric.value !== '—') }} available={availableMetrics}
             routeAvailable={Boolean(routeDrawing?.paths.length)} intervalsAvailable={shotLayout.count > 0}
             onApply={preset => { setShotPage(0); dispatchHistory({ type: 'update', next: applyReadyModel(history.present, preset, availableMetrics) }) }}
-            onReset={() => updateAppearance({ ...appearance, preset: undefined })} />
+            onReset={() => updateAppearance({ ...appearance, preset: undefined })} />}
         </Group>
 
         {appearance.preset === 'intervals' && <Group title="Gráfico de tiros" open>
           <p className="field-help">O gráfico e os totais usam os tiros selecionados em Análises. A cor de destaque define as barras.</p>
           <div className="field-grid">
             <label className="field">Estilo do gráfico
-              <select value={shotStyle.detail ? 'detailed' : 'compact'} onChange={event => updateAppearance({
+              <select aria-label="Estilo do gráfico" value={shotStyle.detail ? 'detailed' : 'compact'} onChange={event => updateAppearance({
                 ...appearance, shots: { ...shotStyle, detail: event.target.value === 'detailed' },
               })}><option value="compact">Compacto</option><option value="detailed">Detalhado</option></select>
             </label>
             <label className="field">Fundo do gráfico
-              <select value={shotStyle.background} onChange={event => {
+              <select aria-label="Fundo do gráfico" value={shotStyle.background} onChange={event => {
                 const background = event.target.value as ShotStyle['background']
                 const styled = background === 'template' ? appearance : selectTemplate(appearance, background === 'paper' ? 'Clean' : 'Performance')
                 updateAppearance({ ...styled, shots: { ...shotStyle, background } })
@@ -855,7 +866,7 @@ export function Studio() {
             </label>)}
           </div>
           {shotLayout.pages > 1 && <label className="field">Página do gráfico
-            <select value={shotLayout.page} onChange={event => setShotPage(Number(event.target.value))}>
+            <select aria-label="Página do gráfico" value={shotLayout.page} onChange={event => setShotPage(Number(event.target.value))}>
               {Array.from({ length: shotLayout.pages }, (_, index) => <option key={index} value={index}>{index + 1} de {shotLayout.pages}</option>)}
             </select>
             <span className="field-help">Exporte uma página por vez. O resumo corresponde à seleção completa.</span>

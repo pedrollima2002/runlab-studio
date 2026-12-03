@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { characterSvg } from './character.ts'
+import { CharacterHandle, type CharacterEditor } from './character-handle.tsx'
 import { demo, metrics } from './demo'
 import { createExportSvg, type ExportFormat } from './export-engine'
 import type { StickerData } from './sticker-data'
@@ -65,6 +66,7 @@ export function Sticker({
   photo,
   showSafeArea = false,
   animate = true,
+  characterEditor,
 }: {
   template?: Template
   data?: StickerData
@@ -73,6 +75,7 @@ export function Sticker({
   photo?: StickerPhoto
   showSafeArea?: boolean
   animate?: boolean
+  characterEditor?: CharacterEditor
 }) {
   const defaults = templateDefaults[template]
   const selectedAppearance = appearance ?? { ...defaults, mode: 'full' as const }
@@ -89,15 +92,17 @@ export function Sticker({
   const composition = createExportSvg(data, { ...selectedAppearance, template }, format, { hasPhoto: Boolean(photo) })
   const markup = useMemo(() => ({ __html: composition.svg }), [composition.svg])
   const preview = useRef<HTMLDivElement>(null)
+  const clock = useRef<number | null>(null)
   const character = data.character
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!animate || !character?.visible) return
     const target = preview.current?.querySelector('[data-character]')
     if (!target) return
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
     let frame = 0
     let last = -1
-    const start = performance.now()
+    clock.current ??= performance.now()
+    const start = clock.current
     const tick = (now: number) => {
       const index = Math.floor((now - start) * .03)
       if (index !== last) {
@@ -111,7 +116,7 @@ export function Sticker({
       if (preference.matches) target.innerHTML = characterSvg(character, 0)
       else {
         last = -1
-        frame = requestAnimationFrame(tick)
+        tick(performance.now())
       }
     }
     sync()
@@ -121,7 +126,7 @@ export function Sticker({
 
   return <article
     aria-label={`Figurinha ${template}`}
-    className={`sticker sticker-${template.toLowerCase()} sticker-${selectedAppearance.layout} sticker-${selectedAppearance.mode}${photo ? ' sticker-photo' : ''}`}
+    className={`sticker sticker-${template.toLowerCase()} sticker-${selectedAppearance.layout} sticker-${selectedAppearance.mode} sticker-format-${format}${photo ? ' sticker-photo' : ''}`}
     style={style}
   >
     <div className="sticker-render-surface">
@@ -131,6 +136,8 @@ export function Sticker({
         <span className="photo-gradient" />
       </div>}
       <div ref={preview} aria-hidden="true" className="sticker-composition" dangerouslySetInnerHTML={markup} />
+      {characterEditor && character?.visible && <CharacterHandle key={`${format}-${character.kind}`} character={character} edit={characterEditor}
+        width={composition.width} height={composition.height} />}
     </div>
     <span className="sr-only">{data.title}. {data.metrics.map((metric) => `${metric.label}: ${metric.value} ${metric.unit}`).join('. ')}</span>
     {showSafeArea && <span className="safe-area-guide" aria-hidden="true" />}

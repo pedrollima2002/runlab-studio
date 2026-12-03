@@ -2,6 +2,7 @@ import { isCharacter, type Character } from './character.ts'
 import { isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 import { isReadyModel, type ReadyModel } from './ready-models.ts'
 import { isShot, isShotStyle, type Shot, type ShotStyle } from './interval-art.ts'
+import type { CharacterPosition } from './character-gesture.ts'
 
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
@@ -85,6 +86,7 @@ export type EditorHistory = {
 
 export type HistoryAction =
   | { type: 'update'; next: EditorState; group?: string }
+  | { type: 'character-gesture'; position: CharacterPosition }
   | { type: 'end-group' }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -187,6 +189,13 @@ function editorStatesEqual(first: EditorState, second: EditorState): boolean {
 }
 
 export function editorHistoryReducer(history: EditorHistory, action: HistoryAction): EditorHistory {
+  if (action.type === 'character-gesture') {
+    if (!history.present.character) return history
+    const { x, y, size } = action.position
+    return editorHistoryReducer(history, { type: 'update', group: 'character-gesture', next: {
+      ...history.present, character: { ...history.present.character, x, y, size },
+    } })
+  }
   if (action.type === 'end-group') {
     return history.activeGroup === null ? history : { ...history, activeGroup: null }
   }
