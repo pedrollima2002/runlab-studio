@@ -52,9 +52,17 @@ Story e Feed incorporam a fotografia enquadrada, o contraste e as métricas. O P
 
 Chrome/Chromium desktop foi exercitado com upload, enquadramento, download e decodificação dos arquivos; toque e Web Share foram verificados por emulação. As larguras de 360, 390, 768 e 1280 px foram testadas no Chromium, mas isso não equivale a um aparelho real. Safari/iOS, compartilhamento nativo real, outros navegadores móveis e a prévia da Vercel ainda precisam de validação manual. Em PNG transparente, o contraste final depende do fundo onde a figurinha será aplicada.
 
+### Modelos prontos e gráfico de tiros
+
+Em **Modelos prontos**, escolha **Clássico**, **Desempenho**, **Percurso GPS**, **Minimalista**, **Resumo completo** ou **Intervalados**. As miniaturas usam os valores disponíveis na edição. Percurso GPS requer uma rota real. Intervalados requer uma figurinha criada com tiros selecionados em Análises. O visual de qualquer modelo pode ser salvo separadamente em **Modelos personalizados**.
+
+O gráfico mantém a ordem dos tiros e usa a distância e o tempo efetivos, incluindo correções manuais. Cada barra representa a velocidade média do tiro em relação à mais alta da seleção, com uma base mínima de 10% da largura. O resumo soma distâncias e tempos e calcula o pace pelo tempo total dividido pela distância total. Você pode alterar fundo, cor de destaque, cor do texto, densidade das linhas, distância individual e resumo. Acima de 20 tiros, escolha e exporte uma página por vez. As barras de todas as páginas usam a mesma escala.
+
 ### Personagens animados e vídeo
 
 Em **Personagem animado**, escolha Corrida, Ciclismo ou Musculação. Ajuste cor, tamanho, posição, velocidade e visibilidade. O personagem é vetorial e permanece no lugar. A composição estática, incluindo foto, métricas e percurso, é compartilhada entre prévia, PNG e vídeo. A prévia respeita a preferência de movimento reduzido. O PNG usa uma pose fixa.
+
+Na prévia, toque no personagem e arraste-o com um dedo. Enquanto mantém o primeiro dedo sobre a composição, aproxime ou afaste o segundo para mudar o tamanho. No desktop, também é possível arrastar com o mouse. Toque fora para tirar a seleção. Os controles de posição e tamanho continuam disponíveis, e a borda de seleção fica fora da exportação.
 
 Em Story ou Feed, **Baixar MP4 animado** grava no dispositivo um vídeo H.264 sem áudio com alguns ciclos do personagem, com alvo de 30 quadros/s. Mantenha a aba visível durante a gravação. O vídeo exige Canvas com captura e MediaRecorder MP4 H.264. Se o navegador não tiver suporte, a exportação PNG continua disponível. Chromium desktop foi validado com arquivos MP4 reais. Chrome Android, Samsung Internet, Safari iOS e upload no Instagram aguardam teste em aparelho físico.
 

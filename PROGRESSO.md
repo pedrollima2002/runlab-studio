@@ -1,5 +1,22 @@
 # Progresso do RUNLAB
 
+## Etapa 5C — Prompt 13
+
+A linha de base `d9814f8` incluía o Prompt 12 e passou com 166 testes, lint, tipos e build. A biblioteca foi implementada primeiro, com seis layouts e as configurações visuais do editor. A opção Percurso GPS usa somente GPS importado. A opção Intervalados exige uma seleção com métricas por tiro. Rascunhos antigos sem essa lista continuam recuperáveis, e o gráfico exige selecionar os tiros novamente nesses casos.
+
+As barras usam metros divididos por segundos, com o mais rápido ocupando a largura disponível. Uma base visual de 10% mantém a barra mínima sem inverter a ordem. O rodapé divide a soma de segundos pela soma de quilômetros. Correções manuais entram no gráfico nas posições originais da seleção. O SVG é compartilhado pela prévia e exportação. Acima de 20 tiros, a UI permite exportar cada página com a mesma escala e resumo global.
+
+Os gestos usam Pointer Events, a matriz da prévia e o mesmo cálculo de posicionamento do SVG e MP4. A captura começa na área do personagem e permite acrescentar um segundo dedo na composição durante o gesto. Posição normalizada e escala são limitadas à área útil e gravadas em uma operação de histórico. A animação mantém sua fase e a borda de seleção existe somente na prévia. Os modelos pessoais guardam o estilo do gráfico e a geometria do personagem, sem copiar as séries de tiros.
+
+| Verificação | Evidência |
+| --- | --- |
+| Biblioteca | Seis miniaturas, aplicação e preservação das métricas em Chromium. GPS real é exigido para o layout Percurso GPS. |
+| Gráfico | Testes de 1, 3, 6, 10, 15 e 20 tiros, página extra, proporções, pace combinado e repetições corrigidas. Chromium exercitou criação com dez tiros, fundo claro, distância individual e PNG nos três formatos. |
+| Gestos | Arraste e pinça de aumento e redução nos três personagens em Chromium com toque em 360/390 px. Arraste com mouse em 768/1280 px. Testes conferiram animação, proporção, limites, restauração por modelo, rolagem fora do personagem e métricas preservadas. |
+| Exportação e regressão | A posição do personagem foi conferida por pixels dos arquivos PNG e MP4. A suíte, lint, tipos, build e regressão de Wheel Picker/figurinhas dos tiros foram executados. |
+
+Android e iOS em aparelhos físicos aguardam teste manual na prévia. O suporte a gravação MP4 segue condicionado ao encoder local do navegador.
+
 ## Etapa 5A — validação intermediária do Prompt 12
 
 A linha de base `0ddb3ec` incluiu os Prompts 11.1–11.3 e passou com 160 testes, lint e build. A 5A passou com 163 testes, lint e build antes de iniciar a 5B. No Chromium, os três personagens animaram em 360, 390, 768 e 1280 px. Foram exercitados cor, tamanho, posição, visibilidade, PNG transparente, falha simulada, ausência de codec, cancelamento e encerramento das trilhas e do Canvas. Com foto e GPS sintéticos, o ffprobe confirmou H.264 em MP4 1080 × 1920 (4,01 s) e 1080 × 1350 (4,00 s). A gravação é local e requer suporte real a MediaRecorder MP4 H.264 e captura do Canvas. Navegadores em aparelhos físicos e importação pelo Instagram ainda não foram verificados.
