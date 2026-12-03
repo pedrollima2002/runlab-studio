@@ -105,6 +105,7 @@ export function Studio() {
   const { activity, appearance, routeAppearance } = history.present
   const importedProvenance = history.present.provenance.kind === 'imported' ? history.present.provenance : null
   const isIntervals = importedProvenance?.reference.intervalRepetitions !== undefined
+  const hasIntervalCorrections = importedProvenance?.reference.manuallyCorrectedIntervals === true
   const importedMetricsLocked = Boolean(importedProvenance && !importedProvenance.edited)
 
   useEffect(() => {
@@ -167,7 +168,7 @@ export function Studio() {
   if (heartRate && heartRateValid) availableMetrics.push('heartRate')
   if (elevation && elevationValid) availableMetrics.push('elevation')
 
-  const durationStickerLabel = importedProvenance?.reference.durationBasis === 'timer'
+  const durationStickerLabel = hasIntervalCorrections ? 'Tempo dos tiros' : importedProvenance?.reference.durationBasis === 'timer'
     ? 'Tempo de cronômetro'
     : importedProvenance?.reference.durationBasis === 'elapsed'
       ? 'Tempo decorrido'
@@ -483,7 +484,9 @@ export function Studio() {
             <h2>{isIntervals ? 'Figurinha dos tiros selecionados' : importedProvenance.edited ? 'Métricas em edição manual' : 'Dados importados protegidos'}</h2>
             <p>{importedProvenance.edited
               ? 'A prévia usa os valores editados. A referência original do arquivo continua preservada e pode ser restaurada.'
-              : isIntervals ? 'Distância, tempo decorrido e ritmo correspondem aos trechos selecionados em Análises.'
+              : isIntervals ? hasIntervalCorrections
+                ? 'Distância, tempo e ritmo incluem as correções manuais feitas em Análises.'
+                : 'Distância, tempo decorrido e ritmo correspondem aos trechos selecionados em Análises.'
                 : `Distância, ${importedProvenance.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}, pace e métricas disponíveis vieram da atividade normalizada.`}</p>
             {(importedProvenance.reference.maximumHeartRateBpm !== null || importedProvenance.reference.descentMeters !== null) && <p className="imported-reference-extra">Referência adicional preservada: {[
               importedProvenance.reference.maximumHeartRateBpm === null ? null : `FC máxima ${Math.round(importedProvenance.reference.maximumHeartRateBpm)} bpm`,
@@ -548,7 +551,7 @@ export function Studio() {
               {!calculation.ok && calculation.distanceError && <span className="field-error" id="distance-error">{calculation.distanceError}</span>}
             </label>
             <label className="field">
-              {importedProvenance?.reference.durationBasis === 'timer' ? 'Tempo de cronômetro' : importedProvenance?.reference.durationBasis === 'elapsed' ? 'Tempo decorrido' : 'Tempo'}
+              {durationStickerLabel}
               <input
                 aria-describedby={!calculation.ok && calculation.durationError ? 'duration-error duration-help' : 'duration-help'}
                 aria-invalid={!calculation.ok && Boolean(calculation.durationError)}
@@ -565,7 +568,9 @@ export function Studio() {
             <div className="field pace-field">
               <span>Ritmo médio (min/km)</span>
               <span className="calculated-value"><Calculator size={16} aria-hidden="true" />{pace}</span>
-              <span className="field-help">{importedMetricsLocked ? `Preservado da atividade, com base no ${importedProvenance!.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}.` : 'Calculado automaticamente.'}</span>
+              <span className="field-help">{importedMetricsLocked ? hasIntervalCorrections
+                ? 'Inclui as correções de distância e tempo feitas em Análises.'
+                : `Preservado da atividade, com base no ${importedProvenance!.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}.` : 'Calculado automaticamente.'}</span>
             </div>
             <label className="field">
               Frequência cardíaca opcional (bpm)
@@ -613,7 +618,8 @@ export function Studio() {
             </label>
           </div>
           <p className="calculation-note">{importedMetricsLocked
-            ? `O pace foi preservado da atividade normalizada e usa ${importedProvenance!.reference.durationBasis === 'timer' ? 'o tempo de cronômetro' : 'o tempo decorrido'}. Nenhum tempo em movimento foi inventado.`
+            ? hasIntervalCorrections ? 'O pace combinado usa o tempo total dividido pela distância total dos tiros, com as correções manuais.'
+              : `O pace foi preservado da atividade normalizada e usa ${importedProvenance!.reference.durationBasis === 'timer' ? 'o tempo de cronômetro' : 'o tempo decorrido'}. Nenhum tempo em movimento foi inventado.`
             : 'O ritmo médio é calculado com base no tempo informado. Caso sua atividade tenha pausas, o resultado poderá ser diferente do registrado no seu relógio ou aplicativo.'}</p>
         </Group>
 

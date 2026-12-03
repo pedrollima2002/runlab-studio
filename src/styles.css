@@ -268,6 +268,22 @@ details[open] > summary svg { transform: rotate(180deg); }
 .advanced-panel .range-field input { min-height: 44px; }
 .interval-form, .selected-intervals { display: grid; gap: .65rem; min-width: 0; }
 .interval-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.interval-correction-dialog { width: min(calc(100% - 24px), 27rem); max-height: calc(100dvh - 24px); margin: auto; padding: 1rem; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 1rem; color: inherit; background: #161b22; }
+.interval-correction-dialog[open] { display: grid; gap: .65rem; }
+.interval-correction-dialog::backdrop { background: #080a0cbb; }
+.interval-correction-dialog .button[aria-pressed="true"] { border-color: var(--accent); color: #ffb27d; }
+.wheel-group { min-inline-size: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.wheel-group legend { font-weight: 700; }
+.wheel-label { display: block; margin-bottom: .2rem; text-align: center; color: var(--muted); font-size: .8rem; }
+.wheel-frame { position: relative; background: #0e131a; border-radius: .6rem; }
+.wheel-frame::before { content: ""; position: absolute; inset: 44px .3rem; border-block: 1px solid var(--edge); pointer-events: none; z-index: 1; }
+.wheel-scroll { height: 132px; padding-block: 44px; overflow-y: auto; overscroll-behavior-y: contain; scroll-snap-type: y mandatory; scrollbar-width: none; touch-action: pan-y; cursor: grab; user-select: none; border-radius: inherit; }
+.wheel-scroll::-webkit-scrollbar { display: none; }
+.wheel-scroll[data-dragging] { scroll-snap-type: none; cursor: grabbing; }
+.wheel-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wheel-row { height: 44px; display: grid; place-items: center; scroll-snap-align: center; color: #919baa; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.wheel-row[data-centered] { color: #fff; font-size: 1.4rem; font-weight: 750; }
+.correction-result { color: #ffb27d; }
 .selected-intervals { padding: 0; list-style: none; }
 .selected-intervals li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .6rem; background: #0e131a; border-radius: .55rem; }
 .interval-candidates .metric-toggles { max-height: 18rem; overflow: auto; }

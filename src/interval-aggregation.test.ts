@@ -1,12 +1,44 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseFitActivity } from './activity-fit.ts'
-import { canExportIntervals, replaceInterval, summarizeIntervals, type IntervalSelection } from './activity-intervals.ts'
+import { calculateIntervalCorrection, canExportIntervals, replaceInterval, summarizeIntervals, type IntervalSelection } from './activity-intervals.ts'
+import { adaptActivityToStudio } from './activity-to-studio.ts'
+import { createDefaultEditorState } from './studio-config.ts'
 import { buildActivitySeries, measureRange } from './activity-series.ts'
 import { distanceFreeFitFixture, stimulusWindows } from './interval-regression-fixture.ts'
 import { normalizeActivity } from './activity-normalization.ts'
 
 const windows = stimulusWindows.slice(0, 6)
+
+test('11.3 calcula distância + pace ou tempo em ambas as direções', () => {
+  assert.deepEqual(calculateIntervalCorrection(400, 'pace', 270), { meters: 400, seconds: 108, pace: 270, mode: 'pace' })
+  assert.equal(calculateIntervalCorrection(400, 'time', 108)?.pace, 270)
+  assert.equal(calculateIntervalCorrection(400, 'time', 3605)?.seconds, 3605)
+  assert.equal(calculateIntervalCorrection(401, 'pace', 270)?.seconds, 108.27)
+  assert.equal(calculateIntervalCorrection(0, 'pace', 270), null)
+  assert.equal(calculateIntervalCorrection(400, 'time', 0), null)
+})
+
+test('11.3 soma correções sucessivas sem alterar as janelas medidas e transfere ao Estúdio', async () => {
+  const { selected } = await sixIntervals(windows[2].start + 2)
+  const corrected = selected.slice(1, 3).map((item, index) => ({
+    ...item,
+    correction: index ? calculateIntervalCorrection(600, 'time', 180)! : calculateIntervalCorrection(400, 'pace', 270)!,
+  }))
+  const totals = summarizeIntervals(corrected)
+  assert.ok(canExportIntervals(totals))
+  assert.equal(totals.meters, 1000)
+  assert.equal(totals.seconds, 288)
+  assert.equal(totals.pace, 288)
+  assert.equal(totals.manuallyCorrected, true)
+  assert.ok(totals.heartRate !== null)
+  assert.equal(corrected[1].measured, selected[2].measured)
+  assert.equal(corrected[1].measured.meters, null)
+  const activity = await parseFitActivity(distanceFreeFitFixture().buffer, 'sintetico.fit')
+  const studio = adaptActivityToStudio(activity, createDefaultEditorState(), totals)
+  assert.equal(studio.activity.duration, '4:48')
+  assert.ok(studio.provenance.kind === 'imported' && studio.provenance.reference.manuallyCorrectedIntervals)
+})
 async function sixIntervals(uncoveredSecond?: number) {
   const activity = await parseFitActivity(distanceFreeFitFixture(uncoveredSecond).buffer, 'sintetico.fit')
   const series = buildActivitySeries(activity)

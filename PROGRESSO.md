@@ -526,3 +526,11 @@ A reprodução usa um FIT binário sintético sem distância por registro e seis
 | T20 | Aprovado em Chromium | Contagem, distância, tempo, ritmo e FC conferidos na prévia do Estúdio. Story, Feed e PNG transparente foram baixados e validados quanto ao formato, dimensões fixas ou canal alfa. |
 
 Linha de base com 154 testes e entrega com 158 testes, lint e build aprovados. A suíte inclui regressões de FIT, TCX, GPS, gráficos, parciais e seleção manual. Chrome Android em aparelho físico e Samsung Internet não foram executados.
+
+## Complemento 11.3 — roletas de correção dos tiros
+
+O botão **Ajustar** abre **Corrigir métricas**. Cada coluna usa uma área de rolagem nativa com encaixe central e inércia do navegador. A rolagem por toque, rodinha ou touchpad altera o valor central. Arrastar com o mouse e usar o teclado também são opções. Quilômetros e metros rolam separadamente, com precisão de 1 m. Minutos e segundos formam o pace ou o tempo. A coluna de minutos do tempo passa de 59.
+
+Os dois modos recalculam o resultado durante a rolagem. O exemplo de 400 m a 4:30/km gera 1:48. **Salvar correção** aplica os números aos totais e à figurinha e identifica a origem manual. A janela temporal original permanece disponível para ajustar os limites e para medir a cobertura de FC. Salvar novos timestamps volta a calcular as métricas a partir das amostras do trecho.
+
+Passaram 160 testes, lint e build. Em Chromium, os gestos por toque foram exercitados com perfil Galaxy em 360 e 390 px. Em 1280 px, a rodinha, a sequência de deltas pequenos que simula touchpad e o arraste com mouse passaram. A automação conferiu encaixe, um passo por gesto curto, unidades independentes, teclado, 60 minutos, alternância de modo, duas correções sucessivas, ajuste por timestamps, navegação ao Estúdio e geração de PNG transparente, Story e Feed. Chrome Android, Safari iOS e touchpad físico ficam para validação na prévia.
