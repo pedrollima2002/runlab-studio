@@ -3,8 +3,9 @@ import { formatChartPace, formatChartTime } from './activity-charts.tsx'
 import { canExportIntervals, detectIntervals, replaceInterval, summarizeIntervals, type ExportableIntervals, type IntervalSelection } from './activity-intervals.ts'
 import { chartPath, distanceSourceLabel, timeAtDistance, type ActivitySeries } from './activity-series.ts'
 import type { NormalizedActivity } from './activity-types.ts'
+import { IntervalCorrectionDialog } from './interval-correction.tsx'
 
-const km = (meters: number | null) => meters === null ? 'Indisponível' : `${(meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km`
+const km = (meters: number | null) => meters === null || !Number.isFinite(meters) ? 'Indisponível' : `${(meters / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km`
 const pace = (value: number | null) => value === null ? 'Indisponível' : formatChartPace(value)
 const bpm = (value: number | null) => value === null ? '—' : `${Math.round(value)} bpm`
 const suggestedSources = { marked: 'Marcações do arquivo', laps: 'Voltas e recuperação marcada', pace: 'Alternância de velocidade nas amostras', none: '' }
@@ -25,17 +26,21 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  const [correcting, setCorrecting] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [basis, setBasis] = useState<'time' | 'distance'>('time')
   const serial = useRef(0)
   const totals = useMemo(() => summarizeIntervals(selection), [selection])
   const exportable = canExportIntervals(totals)
+  const blockedNumbers = selection.flatMap((item, index) => totals?.issues.some(issue => issue.id === item.id) ? [index + 1] : [])
   const canAddRange = series.edges.some(edge => edge.continuous)
   const hasDistance = series.edges.some(edge => edge.from !== undefined && edge.to !== undefined && edge.to > edge.from)
   const paceLine = useMemo(() => chartPath(series.pace, p => p.seconds / series.end * 600, p => Math.min(74, p.value / 12)), [series])
   const candidatesRef = useRef<HTMLDetailsElement>(null)
   const startRef = useRef<HTMLInputElement>(null)
   const selectedIds = new Set(selection.map(item => item.id))
+  const correctionIndex = selection.findIndex(item => item.id === correcting)
+  const correctionItem = selection[correctionIndex]
   const fullTime = activity.metrics.timerSeconds.value ?? activity.metrics.elapsedSeconds.value
   const fullDistance = activity.metrics.distanceMeters.value
   const fullPace = activity.metrics.paceSecondsPerKilometer.value
@@ -115,6 +120,8 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
         <label className="field">{basis === 'time' ? 'Início (mm:ss ou segundos)' : 'Início (m)'}<input ref={startRef} required inputMode={basis === 'time' ? 'text' : 'decimal'} placeholder={basis === 'time' ? '14:03' : '1000'} value={start} onChange={event => setStart(event.target.value)} /></label>
         <label className="field">{basis === 'time' ? 'Fim (mm:ss ou segundos)' : 'Fim (m)'}<input required inputMode={basis === 'time' ? 'text' : 'decimal'} placeholder={basis === 'time' ? '15:43' : '1400'} value={end} onChange={event => setEnd(event.target.value)} /></label>
       </div>
+      {editing && selection.some(item => item.id === editing && item.correction) &&
+        <p className="muted">Salvar novos limites volta a usar as métricas calculadas para o trecho.</p>}
       <div className="interval-actions">
         <button className="button" type="submit">{editing ? 'Salvar limites' : 'Adicionar trecho'}</button>
         {editing && <button className="button" type="button" onClick={resetInputs}>Cancelar ajuste</button>}
@@ -126,19 +133,42 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
     </div>
     {message && <p role="alert" className="field-error">{message}</p>}
     {selection.length > 0 && <ol className="selected-intervals">
-      {selection.map(({ id, measured }, index) => <li key={id}>
-        <span><strong>Tiro {index + 1}</strong> · {formatChartTime(measured.start)}–{formatChartTime(measured.end)}<br />{km(measured.meters)} · {formatChartTime(measured.seconds)} · {pace(measured.pace)}{measured.heartRate !== null && ` · ${bpm(measured.heartRate)}`}{measured.meters !== null && <small className="muted"> · {measured.distanceSources.map(source => distanceSourceLabel[source]).join(' + ')}</small>}</span>
+      {selection.map(({ id, measured, correction }, index) => <li key={id}>
+        <span><strong>Tiro {index + 1}</strong> · {formatChartTime(measured.start)}–{formatChartTime(measured.end)}<br />{km(correction?.meters ?? measured.meters)} · {formatChartTime(correction?.seconds ?? measured.seconds)} · {pace(correction?.pace ?? measured.pace)}{measured.heartRate !== null && ` · ${bpm(measured.heartRate)}`}{correction
+          ? <small className="muted"> · Correção manual</small>
+          : measured.meters !== null && <small className="muted"> · {measured.distanceSources.map(source => distanceSourceLabel[source]).join(' + ')}</small>}</span>
+        {totals?.issues.some(issue => issue.id === id) && <p className="field-error">
+          {totals.issues.some(issue => issue.id === id && issue.reason === 'distance')
+            ? `Tiro ${index + 1}: ${measured.meters === 0 ? 'distância zero' : 'distância insuficiente para calcular o pace'}. Cobertura de distância: ${Math.min(100, Math.floor(measured.distanceCoverageSeconds / measured.seconds * 100))}%.`
+            : `Tiro ${index + 1}: duração inválida.`} Ajuste os limites ou remova este tiro.
+        </p>}
         <div className="interval-actions">
-          <button className="button" aria-label={`Editar trecho ${index + 1}`} type="button" onClick={() => { setBasis('time'); setEditing(id); setStart(String(measured.start)); setEnd(String(measured.end)); setMessage(''); startRef.current?.focus() }}>Ajustar</button>
+          <button className="button" aria-label={`Ajustar tiro ${index + 1}`} type="button" onClick={() => setCorrecting(id)}>Ajustar</button>
           <button className="button" aria-label={`Remover trecho ${index + 1}`} type="button" onClick={() => toggleCandidate(id, measured)}>Remover</button>
         </div>
       </li>)}
     </ol>}
+    {correctionItem && <IntervalCorrectionDialog key={correctionItem.id} item={correctionItem} number={correctionIndex + 1}
+      onClose={() => setCorrecting(null)}
+      onSave={correction => {
+        setSelection(current => current.map(item => item.id === correctionItem.id ? { ...item, correction } : item))
+        resetInputs()
+        setCorrecting(null)
+      }}
+      onTimestamps={() => {
+        setCorrecting(null)
+        setBasis('time')
+        setEditing(correctionItem.id)
+        setStart(String(correctionItem.measured.start))
+        setEnd(String(correctionItem.measured.end))
+        setMessage('')
+        requestAnimationFrame(() => startRef.current?.focus())
+      }} />}
     <div className="analysis-table-wrap"><table className="analysis-table"><thead><tr><th>Métrica</th><th>Treino completo</th><th>Só os tiros</th></tr></thead>
       <tbody>
         <tr><th scope="row">Repetições</th><td>—</td><td>{totals?.repetitions ?? '—'}</td></tr>
         <tr><th scope="row">Distância</th><td>{fullDistance === null ? '—' : km(fullDistance)}</td><td>{totals ? km(totals.meters) : '—'}{totals?.meters != null && <small>{totals.distanceSources.map(source => distanceSourceLabel[source]).join(' + ')}</small>}</td></tr>
-        <tr><th scope="row">Tempo</th><td>{fullTime === null ? '—' : formatChartTime(fullTime)}{fullTime !== null && <small>{activity.metrics.timerSeconds.value !== null ? 'Cronômetro' : 'Decorrido'}</small>}</td><td>{totals ? formatChartTime(totals.seconds) : '—'}{totals && <small>Decorrido</small>}</td></tr>
+        <tr><th scope="row">Tempo</th><td>{fullTime === null ? '—' : formatChartTime(fullTime)}{fullTime !== null && <small>{activity.metrics.timerSeconds.value !== null ? 'Cronômetro' : 'Decorrido'}</small>}</td><td>{totals ? formatChartTime(totals.seconds) : '—'}{totals && <small>{totals.manuallyCorrected ? 'Com correções manuais' : 'Decorrido'}</small>}</td></tr>
         <tr><th scope="row">Ritmo médio</th><td>{fullPace === null ? '—' : formatChartPace(fullPace)}</td><td>{totals ? pace(totals.pace) : '—'}</td></tr>
         <tr><th scope="row">FC média / máx.</th><td>{bpm(activity.metrics.averageHeartRateBpm.value)} / {bpm(activity.metrics.maximumHeartRateBpm.value)}</td><td>{totals ? `${bpm(totals.heartRate)} / ${bpm(totals.maximumHeartRate)}` : '—'}</td></tr>
       </tbody>
@@ -147,7 +177,9 @@ export function IntervalPanel({ activity, series, onCreate }: { activity: Normal
       {totals
         ? exportable
           ? 'Os totais incluem os trechos selecionados. A média de FC depende da cobertura de amostras.'
-          : totals.meters === null ? 'A seleção tem tempo calculável. A figurinha exige também distância e ritmo. Ajuste os limites para um trecho com cobertura de distância.' : 'A seleção precisa de duração e distância positivas para gerar a figurinha. Ajuste os limites dos trechos.'
+          : blockedNumbers.length
+            ? `Revise ${blockedNumbers.length === 1 ? 'o tiro' : 'os tiros'} ${blockedNumbers.join(', ')}. Use Ajustar ou Remover para liberar a figurinha.`
+            : 'Os totais precisam de distância e tempo representáveis no Estúdio. Ajuste os limites dos trechos.'
         : canAddRange
           ? 'Nenhum tiro selecionado. Marque uma volta disponível ou informe o início e o fim de um tiro e clique em Adicionar trecho.'
           : 'O arquivo não tem registros temporais suficientes para selecionar tiros.'}

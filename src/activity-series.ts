@@ -34,6 +34,7 @@ export type MeasuredRange = TimeRange & {
   seconds: number
   pace: number | null
   distanceSources: DistanceSource[]
+  distanceCoverageSeconds: number
   heartRate: number | null
   maximumHeartRate: number | null
   heartCoverageSeconds: number
@@ -138,6 +139,7 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
   let heartIntegral = 0
   let maximum = 0
   let heartEdges = 0
+  let distanceCoverageSeconds = 0
   let distanceCovered = true
   const distanceSources = new Set<DistanceSource>()
   for (let index = firstEdgeAt(series.edges, start); index < series.edges.length; index++) {
@@ -150,6 +152,7 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
     const edgeDuration = edge.end - edge.start
     if (edge.from !== undefined && edge.to !== undefined && edge.distanceSource) {
       meters += (edge.to - edge.from) * duration / edgeDuration
+      distanceCoverageSeconds += duration
       distanceSources.add(edge.distanceSource)
     } else distanceCovered = false
     coveredUntil = right
@@ -167,7 +170,8 @@ export function measureRange(series: ActivitySeries, range: TimeRange): Measured
   const seconds = end - start
   const hasHeartCoverage = heartEdges >= 2 && heartSeconds >= seconds * .8
   return { start, end, meters: distanceCovered ? meters : null, seconds,
-    pace: distanceCovered && meters > 0 ? seconds * 1000 / meters : null, distanceSources: [...distanceSources],
+    pace: distanceCovered && meters > 0 ? seconds * 1000 / meters : null,
+    distanceSources: [...distanceSources], distanceCoverageSeconds,
     heartRate: hasHeartCoverage ? heartIntegral / heartSeconds : null,
     maximumHeartRate: hasHeartCoverage ? maximum : null,
     heartCoverageSeconds: hasHeartCoverage ? heartSeconds : 0 }

@@ -79,7 +79,11 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
   }
   const reference: ImportedActivityReference = {
     format: activity.source.format,
-    ...(intervals ? { intervalRepetitions: intervals.repetitions, estimatedIntervalDistance: intervals.distanceSources.some(source => source !== 'record') } : {}),
+    ...(intervals ? {
+      intervalRepetitions: intervals.repetitions,
+      estimatedIntervalDistance: intervals.distanceSources.some(source => source !== 'record'),
+      manuallyCorrectedIntervals: intervals.manuallyCorrected,
+    } : {}),
     durationBasis: metrics.durationBasis,
     distanceMeters: metrics.distanceMeters,
     durationSeconds: metrics.durationSeconds,

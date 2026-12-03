@@ -11,7 +11,16 @@ export type IntervalCandidate = {
   intensity?: string
   intensitySource?: ActivityLap['intensitySource']
 }
-export type IntervalSelection = { id: string; measured: MeasuredRange }
+export type IntervalCorrection = { meters: number; seconds: number; pace: number; mode: 'pace' | 'time' }
+export type IntervalSelection = { id: string; measured: MeasuredRange; correction?: IntervalCorrection }
+
+export function calculateIntervalCorrection(meters: number, mode: 'pace' | 'time', value: number): IntervalCorrection | null {
+  if (!positiveFinite(meters) || !positiveFinite(value)) return null
+  const seconds = mode === 'pace' ? value * meters / 1000 : value
+  const pace = mode === 'pace' ? value : value * 1000 / meters
+  return positiveFinite(seconds) && positiveFinite(pace) ? { meters, seconds, pace, mode } : null
+}
+export type IntervalIssue = { id: string; reason: 'distance' | 'time' }
 export type IntervalTotals = {
   repetitions: number
   meters: number | null
@@ -21,10 +30,18 @@ export type IntervalTotals = {
   heartRate: number | null
   maximumHeartRate: number | null
   uniformMeters: number | null
+  issues: IntervalIssue[]
+  manuallyCorrected: boolean
 }
 export type ExportableIntervals = IntervalTotals & { meters: number; pace: number }
+function positiveFinite(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
 export function canExportIntervals(totals: IntervalTotals | null): totals is ExportableIntervals {
-  return totals !== null && totals.meters !== null && totals.pace !== null && totals.meters >= .0005 && totals.seconds >= .5
+  // The editor rounds to whole seconds and millionths of a kilometer.
+  return totals !== null && totals.repetitions > 0 && totals.issues.length === 0
+    && positiveFinite(totals.meters) && totals.meters >= .0005
+    && positiveFinite(totals.seconds) && totals.seconds >= .5 && positiveFinite(totals.pace)
 }
 type DetectionRun = TimeRange & { kind: 'fast' | 'slow' | 'gap' }
 
@@ -132,15 +149,27 @@ export function summarizeIntervals(selection: IntervalSelection[]): IntervalTota
   if (!selection.length) return null
   const ranges = selection.map(item => item.measured)
   if (separated(ranges).length !== ranges.length) return null
-  const meters = ranges.every(row => row.meters !== null) ? ranges.reduce((total, row) => total + row.meters!, 0) : null
-  const seconds = ranges.reduce((total, row) => total + row.seconds, 0)
+  const issues: IntervalIssue[] = []
+  const metrics = selection.map(item => item.correction ?? item.measured)
+  for (const [index, metric] of metrics.entries()) {
+    const { id } = selection[index]
+    if (!positiveFinite(metric.meters)) issues.push({ id, reason: 'distance' })
+    if (!positiveFinite(metric.seconds)) issues.push({ id, reason: 'time' })
+  }
+  const sumMeters = metrics.reduce((total, row) => total + (row.meters ?? 0), 0)
+  const meters = issues.some(issue => issue.reason === 'distance') || !positiveFinite(sumMeters) ? null : sumMeters
+  const seconds = metrics.reduce((total, row) => total + row.seconds, 0)
+  const combinedPace = meters !== null && positiveFinite(seconds) ? seconds * 1000 / meters : null
   const heartSeconds = ranges.reduce((total, row) => total + row.heartCoverageSeconds, 0)
-  const hasHeartCoverage = heartSeconds >= seconds * .8
-  const uniform = ranges[0].meters
-  const sameDistance = uniform !== null && ranges.every(row => row.meters !== null && Math.abs(row.meters - uniform) < 1)
+  const measuredSeconds = ranges.reduce((total, row) => total + row.seconds, 0)
+  const hasHeartCoverage = positiveFinite(measuredSeconds) && positiveFinite(heartSeconds) && heartSeconds >= measuredSeconds * .8
+  const uniform = metrics[0].meters
+  const sameDistance = meters !== null && positiveFinite(uniform) && metrics.every(row => positiveFinite(row.meters) && Math.abs(row.meters - uniform) < 1)
   return {
-    repetitions: ranges.length, meters, seconds, pace: meters ? seconds * 1000 / meters : null,
-    distanceSources: [...new Set(ranges.flatMap(row => row.distanceSources))],
+    repetitions: ranges.length, meters, seconds, pace: issues.length === 0 && positiveFinite(combinedPace) ? combinedPace : null,
+    issues,
+    distanceSources: [...new Set(selection.flatMap(item => item.correction ? [] : item.measured.distanceSources))],
+    manuallyCorrected: selection.some(item => item.correction !== undefined),
     heartRate: hasHeartCoverage ? ranges.reduce((total, row) => total + (row.heartRate ?? 0) * row.heartCoverageSeconds, 0) / heartSeconds : null,
     maximumHeartRate: hasHeartCoverage ? ranges.reduce((max, row) => Math.max(max, row.maximumHeartRate ?? 0), 0) : null,
     uniformMeters: sameDistance ? Math.round(uniform) : null,
