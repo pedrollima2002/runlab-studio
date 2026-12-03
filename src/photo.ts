@@ -50,6 +50,14 @@ export function normalizePhotoAdjustments(adjustments: PhotoAdjustments): PhotoA
   }
 }
 
+export function isPhotoAdjustments(value: unknown): value is PhotoAdjustments {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as PhotoAdjustments
+  const normalized = normalizePhotoAdjustments(candidate)
+  return (Object.keys(normalized) as (keyof PhotoAdjustments)[]).every(key =>
+    typeof candidate[key] === 'number' && Number.isFinite(candidate[key]) && candidate[key] === normalized[key])
+}
+
 export function calculatePhotoPlacement(
   sourceWidth: number,
   sourceHeight: number,

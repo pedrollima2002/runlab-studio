@@ -52,6 +52,18 @@ Story e Feed incorporam a fotografia enquadrada, o contraste e as métricas. O P
 
 Chrome/Chromium desktop foi exercitado com upload, enquadramento, download e decodificação dos arquivos; toque e Web Share foram verificados por emulação. As larguras de 360, 390, 768 e 1280 px foram testadas no Chromium, mas isso não equivale a um aparelho real. Safari/iOS, compartilhamento nativo real, outros navegadores móveis e a prévia da Vercel ainda precisam de validação manual. Em PNG transparente, o contraste final depende do fundo onde a figurinha será aplicada.
 
+### Personagens animados e vídeo
+
+Em **Personagem animado**, escolha Corrida, Ciclismo ou Musculação. Ajuste cor, tamanho, posição, velocidade e visibilidade. O personagem é vetorial e permanece no lugar. A composição estática, incluindo foto, métricas e percurso, é compartilhada entre prévia, PNG e vídeo. A prévia respeita a preferência de movimento reduzido. O PNG usa uma pose fixa.
+
+Em Story ou Feed, **Baixar MP4 animado** grava no dispositivo um vídeo H.264 sem áudio com alguns ciclos do personagem, com alvo de 30 quadros/s. Mantenha a aba visível durante a gravação. O vídeo exige Canvas com captura e MediaRecorder MP4 H.264. Se o navegador não tiver suporte, a exportação PNG continua disponível. Chromium desktop foi validado com arquivos MP4 reais. Chrome Android, Samsung Internet, Safari iOS e upload no Instagram aguardam teste em aparelho físico.
+
+### Modelos personalizados
+
+Em **Modelos personalizados**, dê um nome ao visual atual e salve-o. A biblioteca oferece miniaturas, aplicação, renomeação, duplicação, atualização e exclusão com confirmação. O modelo guarda template, tipografia do template, cores, organização, visibilidade, estilo do trajeto, personagem, preferências de enquadramento da foto e formato de exportação.
+
+Os modelos ficam separados dos rascunhos no armazenamento local deste navegador. Arquivos, fotos, métricas e coordenadas GPS ficam fora do modelo. Ao aplicar um modelo, a edição mantém a corrida atual, o recorte de privacidade e a foto já carregada. Se todas as métricas escolhidas estiverem ausentes, uma métrica disponível é mantida visível. Salvar um modelo não o torna disponível em outro dispositivo, e limpar os dados do navegador pode removê-lo.
+
 ### Importação FIT e TCX
 
 A página **Análises** aceita um arquivo `.fit` ou `.tcx` por vez, com limite de **20 MB** e processamento máximo de 30 segundos. O conteúdo real é validado além da extensão. O arquivo fica somente na memória da aba, é processado por um Web Worker e não é enviado, salvo ou incluído em telemetria. Coordenadas GPS válidas permanecem no modelo normalizado somente em memória, sem mapa externo ou registro no console.

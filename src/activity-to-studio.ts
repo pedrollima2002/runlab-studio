@@ -111,6 +111,8 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
     },
     routeAppearance: { ...base.routeAppearance },
     ...(base.character ? { character: { ...base.character } } : {}),
+    ...(base.photoPreferences ? { photoPreferences: { ...base.photoPreferences } } : {}),
+    ...(base.preferredFormat ? { preferredFormat: base.preferredFormat } : {}),
     provenance: { kind: 'imported', edited: false, reference },
   }
 }

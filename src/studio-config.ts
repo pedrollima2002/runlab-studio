@@ -1,4 +1,5 @@
 import { isCharacter, type Character } from './character.ts'
+import { isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
@@ -62,6 +63,8 @@ export type RouteAppearance = {
 
 export type EditorState = {
   character?: Character | null
+  photoPreferences?: PhotoAdjustments
+  preferredFormat?: 'transparent' | 'story' | 'feed'
   activity: ActivityData
   appearance: Appearance
   routeAppearance: RouteAppearance
@@ -241,7 +244,7 @@ function isActivityData(value: unknown): value is ActivityData {
     && isShortString(value.elevation, 32)
 }
 
-function isAppearance(value: unknown): value is Appearance {
+export function isAppearance(value: unknown): value is Appearance {
   if (!isRecord(value) || !isRecord(value.visibility)) return false
 
   const visibility = value.visibility
@@ -254,7 +257,7 @@ function isAppearance(value: unknown): value is Appearance {
     && metricKeys.every((key) => typeof visibility[key] === 'boolean')
 }
 
-function isRouteAppearance(value: unknown): value is RouteAppearance {
+export function isRouteAppearance(value: unknown): value is RouteAppearance {
   if (!isRecord(value)) return false
   return typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)
     && typeof value.thickness === 'number' && Number.isFinite(value.thickness) && value.thickness >= 1 && value.thickness <= 12
@@ -295,6 +298,8 @@ function isEditorState(value: unknown): value is EditorState {
   if (!isRecord(value) || !isActivityData(value.activity) || !isAppearance(value.appearance) || !isRouteAppearance(value.routeAppearance) || !isProvenance(value.provenance)) return false
 
   if (value.character !== undefined && value.character !== null && !isCharacter(value.character)) return false
+  if (value.photoPreferences !== undefined && !isPhotoAdjustments(value.photoPreferences)) return false
+  if (value.preferredFormat !== undefined && value.preferredFormat !== 'transparent' && value.preferredFormat !== 'story' && value.preferredFormat !== 'feed') return false
   const { activity, appearance } = value
   return appearance.visibility.distance
     || appearance.visibility.duration

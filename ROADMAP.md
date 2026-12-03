@@ -74,7 +74,15 @@
 **Aceite** — cálculos confiáveis e reproduzíveis, com lacunas explicitadas.  
 **Escopo posterior** — armazenamento em conta e interpretação por IA.
 
-## 5. Contas, histórico, evolução e IA
+## 5. Evolução do Estúdio
+
+- [x] 5A — Personagem animado e exportação MP4 H.264 em navegadores com suporte local.
+- [x] 5B — Biblioteca local de modelos visuais editáveis, incluindo configuração de animação.
+- [ ] Validar vídeo e biblioteca em aparelhos reais, além da publicação manual de vídeo no Instagram.
+- [ ] 5C — Biblioteca de figurinhas pré-definidas, inspirada na facilidade de uso do Strava, com layouts originais do RUNLAB.
+- [ ] 5C — Figurinha de intervalados com gráfico horizontal de barras, uma barra por tiro, comprimento proporcional à velocidade ou ao desempenho relativo e pace individual exibido ao lado.
+
+## Etapas posteriores — contas, histórico, evolução e IA
 
 - [ ] Adicionar Supabase Auth opcional e salvar atividades com autorização.
 - [ ] Implementar histórico, comparação contextualizada, RLS, logout e exclusão.

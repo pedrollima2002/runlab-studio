@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as 
 import { Calculator, CheckCircle2, ChevronDown, Crosshair, Download, ImageOff, ImagePlus, LoaderCircle, Redo2, RotateCcw, ScanLine, Share2, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
 import { enableManualMetricEditing, restoreImportedMetrics } from './activity-to-studio'
 import { templates } from './demo'
-import { downloadExport, exportFormatDetails, exportFormats, renderExport, type ExportFormat } from './export-engine'
+import { downloadExport, exportFormatDetails, exportFormats, renderExport } from './export-engine'
 import { Sticker, type StickerPhoto } from './preview'
 import type { StickerData, StickerMetric } from './sticker-data'
 import {
@@ -42,6 +42,8 @@ import { clearImportedSessionMark, importedSessionWasLost, useStudioSession } fr
 import { createRouteDrawing } from './route-geometry'
 import { characterNames, defaultCharacter, type CharacterKind } from './character.ts'
 import { renderVideo, videoMimeType } from './video-export.ts'
+import { ModelLibrary } from './model-library.tsx'
+import { applyModelStyle } from './studio-models.ts'
 
 const metricLabels: Record<MetricKey, string> = {
   distance: 'Distância',
@@ -95,18 +97,18 @@ export function Studio() {
     ? 'A atividade importada era temporária e não pôde ser recuperada após a atualização. Importe o arquivo novamente em Análises ou recupere um rascunho salvo com sua autorização.'
     : draftStartup.message)
   const [visibilityMessage, setVisibilityMessage] = useState('')
-  const [exportFormat, setExportFormat] = useState<ExportFormat>('story')
   const [exportStatus, setExportStatus] = useState<ExportStatus>({ state: 'idle', message: '' })
   const videoAbort = useRef<AbortController | null>(null)
   const [supportsVideo] = useState(() => Boolean(videoMimeType()))
   const [photoAsset, setPhotoAsset] = useState<PhotoAsset | null>(null)
-  const [photoAdjustments, setPhotoAdjustments] = useState<PhotoAdjustments>(defaultPhotoAdjustments)
   const [photoStatus, setPhotoStatus] = useState<PhotoStatus>({ state: 'idle', message: '' })
   const [photoDragging, setPhotoDragging] = useState(false)
   const dragState = useRef<{ pointerId: number; x: number; y: number; focalX: number; focalY: number } | null>(null)
   const dragFrame = useRef<number | null>(null)
   const pendingFocus = useRef<{ focalX: number; focalY: number } | null>(null)
   const { activity, appearance, routeAppearance, character } = history.present
+  const photoAdjustments = history.present.photoPreferences ?? defaultPhotoAdjustments
+  const exportFormat = history.present.preferredFormat ?? 'story'
   const importedProvenance = history.present.provenance.kind === 'imported' ? history.present.provenance : null
   const isIntervals = importedProvenance?.reference.intervalRepetitions !== undefined
   const hasIntervalCorrections = importedProvenance?.reference.manuallyCorrectedIntervals === true
@@ -273,7 +275,6 @@ export function Studio() {
     dispatchHistory({ type: 'update', next: createDefaultEditorState() })
     setSessionRoute(null)
     setPhotoAsset(null)
-    setPhotoAdjustments(defaultPhotoAdjustments)
     setPhotoStatus({ state: 'idle', message: '' })
     setPendingDraft(null)
     clearImportedSessionMark()
@@ -297,7 +298,6 @@ export function Studio() {
     try {
       const asset = await loadPhotoAsset(file)
       setPhotoAsset(asset)
-      setPhotoAdjustments(defaultPhotoAdjustments)
       setPhotoStatus({
         state: 'success',
         message: `${asset.name} pronta (${asset.originalWidth} × ${asset.originalHeight} px).`,
@@ -310,12 +310,11 @@ export function Studio() {
 
   function removePhoto() {
     setPhotoAsset(null)
-    setPhotoAdjustments(defaultPhotoAdjustments)
     setPhotoStatus({ state: 'idle', message: 'Fotografia removida. Os dados da corrida foram preservados.' })
   }
 
   function updatePhotoAdjustments(next: PhotoAdjustments) {
-    setPhotoAdjustments(normalizePhotoAdjustments(next))
+    dispatchHistory({ type: 'update', next: { ...history.present, photoPreferences: normalizePhotoAdjustments(next) } })
   }
 
   function startPhotoDrag(event: ReactPointerEvent<HTMLDivElement>) {
@@ -342,7 +341,9 @@ export function Studio() {
     if (dragFrame.current !== null) return
     dragFrame.current = window.requestAnimationFrame(() => {
       const focus = pendingFocus.current
-      if (focus) setPhotoAdjustments((current) => normalizePhotoAdjustments({ ...current, ...focus }))
+      if (focus) dispatchHistory({ type: 'update', group: 'photo-drag', next: {
+        ...history.present, photoPreferences: normalizePhotoAdjustments({ ...photoAdjustments, ...focus }),
+      } })
       pendingFocus.current = null
       dragFrame.current = null
     })
@@ -352,6 +353,7 @@ export function Studio() {
     if (dragState.current?.pointerId !== event.pointerId) return
     dragState.current = null
     setPhotoDragging(false)
+    endTyping()
   }
 
   function currentPhotoComposition() {
@@ -815,6 +817,13 @@ export function Studio() {
           </div>
         </Group>
 
+        <Group title="Modelos personalizados">
+          <ModelLibrary state={history.present} format={exportFormat} disabled={exportStatus.state === 'processing'} onApply={model => {
+            dispatchHistory({ type: 'update', next: applyModelStyle(history.present, model, availableMetrics) })
+            setExportStatus({ state: 'idle', message: '' })
+          }} />
+        </Group>
+
         <Group title="Personagem animado">
           <fieldset className="field-grid" disabled={exportStatus.state === 'processing'}>
             <label className="field">Personagem
@@ -854,7 +863,7 @@ export function Studio() {
               const details = exportFormatDetails[format]
               return <label className={`export-option${exportFormat === format ? ' selected-option' : ''}`} key={format}>
                 <input checked={exportFormat === format} name="export-format" onChange={() => {
-                  setExportFormat(format)
+                  dispatchHistory({ type: 'update', next: { ...history.present, preferredFormat: format } })
                   setExportStatus({ state: 'idle', message: '' })
                 }} type="radio" />
                 <span><strong>{details.label}</strong><small>{details.description}</small></span>
