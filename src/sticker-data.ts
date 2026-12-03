@@ -1,4 +1,5 @@
 import type { Character } from './character.ts'
+import type { Shot } from './interval-art.ts'
 import type { MetricKey } from './studio-config'
 import type { RouteDrawing } from './route-geometry'
 import type { RouteAppearance } from './studio-config'
@@ -11,6 +12,8 @@ export type StickerMetric = {
 }
 
 export type StickerData = {
+  shots?: Shot[]
+  shotPage?: number
   character?: Character | null
   title: string
   date?: string

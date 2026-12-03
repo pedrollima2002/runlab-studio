@@ -21,7 +21,7 @@ test('5C biblioteca: seis estilos mantêm a edição atual e exportam SVG', () =
     assert.equal(next.appearance.visibility.heartRate, false)
     const svg = createExportSvg(data, next.appearance, 'feed').svg
     assert.match(svg, new RegExp(`data-ready-model="${key}"`))
-    assert.match(svg, /5,00/)
+    if (key !== 'intervals') assert.match(svg, /5,00/)
     if (key !== 'intervals') layouts.add(svg.replace(/data-ready-model="[^"]+"/, ''))
     if (key === 'route') assert.doesNotMatch(svg, /data-route|M-35 141/)
   }

@@ -81,6 +81,7 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
     format: activity.source.format,
     ...(intervals ? {
       intervalRepetitions: intervals.repetitions,
+      intervalShots: intervals.shots.map(({ meters, seconds, corrected }) => ({ meters, seconds, corrected })),
       estimatedIntervalDistance: intervals.distanceSources.some(source => source !== 'record'),
       manuallyCorrectedIntervals: intervals.manuallyCorrected,
     } : {}),

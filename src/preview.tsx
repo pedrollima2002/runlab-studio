@@ -24,7 +24,7 @@ export type StickerPhoto = {
   gradient: number
 }
 
-type StickerAppearance = Pick<Appearance, 'preset'> & {
+type StickerAppearance = Pick<Appearance, 'preset' | 'shots'> & {
   accentColor: AccentColor
   textColor: TextColor
   layout: StickerLayout

@@ -1,9 +1,11 @@
 import type { StickerData, StickerMetric } from './sticker-data.ts'
 import { characterMarkup } from './character.ts'
+import { layoutShots, shotStyleDefaults } from './interval-art.ts'
+import { formatPace } from './pace.ts'
 import { accentColors, textColors, type Appearance, type Template } from './studio-config.ts'
 import { calculatePhotoPlacement, normalizePhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 
-export type CompositionAppearance = Pick<Appearance, 'template' | 'accentColor' | 'textColor' | 'layout' | 'mode' | 'preset'>
+export type CompositionAppearance = Pick<Appearance, 'template' | 'accentColor' | 'textColor' | 'layout' | 'mode' | 'preset' | 'shots'>
 
 export const exportFormats = ['transparent', 'story', 'feed'] as const
 export type ExportFormat = typeof exportFormats[number]
@@ -191,6 +193,7 @@ function readyArtwork(data: StickerData, appearance: CompositionAppearance, widt
     `<g data-metric="${item.key}" text-anchor="${anchor}" fill="${fill}" font-family="Arial,sans-serif"><text x="${x}" y="${y}" font-size="28" opacity=".78">${escapeXml(item.label)}</text><text x="${x}" y="${y + size}" font-weight="800" font-size="${size}">${escapeXml(item.value)}${item.unit ? ` <tspan font-size="26">${escapeXml(item.unit)}</tspan>` : ''}</text></g>`
   const row = (items: StickerMetric[], y: number) => items.map((item, index) =>
     metric(item, margin + (index + .5) * (width - 2 * margin) / items.length, y, items.length > 3 ? 37 : 48, 'middle')).join('')
+  if (preset === 'intervals') return shotArtwork(data, appearance, width, height, color, accent)
   if (preset === 'route') {
     const real = data.route ? courseArt(margin, height * .35, width - 2 * margin, height * .37, accent, data.route) : ''
     return header + real + row(data.metrics, height * .81)
@@ -201,7 +204,7 @@ function readyArtwork(data: StickerData, appearance: CompositionAppearance, widt
       + `<path d="M${middle - 72} ${height * .59} h144" stroke="${accent}" stroke-width="5"/>`
       + row(data.metrics, height * .67)
   }
-  if (preset === 'complete' || preset === 'intervals') {
+  if (preset === 'complete') {
     const rows = data.metrics.map((item, index) => {
       const y = height * .38 + index * height * .09
       return `<path d="M${margin} ${y + 58} H${width - margin}" stroke="${accent}" opacity=".55"/>` + metric(item, margin, y, 47)
@@ -222,6 +225,45 @@ function readyArtwork(data: StickerData, appearance: CompositionAppearance, widt
     + row(others, height * .76)
 }
 
+function shotArtwork(data: StickerData, appearance: CompositionAppearance, width: number, height: number, color: string, accent: string) {
+  const style = appearance.shots ?? shotStyleDefaults
+  const layout = layoutShots(data.shots ?? [], data.shotPage)
+  const left = 70
+  const right = width - left
+  const text = (value: string, x: number, y: number, size: number, anchor = 'start', weight = 600) =>
+    `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" text-anchor="${anchor}" font-weight="${weight}" font-family="Inter,Arial,sans-serif">${escapeXml(value)}</text>`
+  const info = [`${layout.count} ${layout.count === 1 ? 'tiro' : 'tiros'}`, data.date,
+    layout.pages > 1 ? `Página ${layout.page + 1}/${layout.pages}` : null].filter(Boolean).join(' · ')
+  const header = brand(left, 106, color, accent) + textLines(wrapExportText(data.title, 30), left, 180, 52, color)
+    + text(info, left, 280, 30)
+  if (!layout.count) return header + text('Selecione tiros em Análises para gerar o gráfico.', left, height * .48, 32)
+  const top = height * .25
+  const bottom = height * (style.summary ? .88 : .94)
+  const step = Math.min(style.detail ? 98 : 70, (bottom - top) / layout.rows.length)
+  const size = Math.min(style.detail ? 40 : 33, step * .75)
+  const barStart = left + 100
+  const barWidth = right - barStart - (style.distances ? 342 : 199)
+  const rows = layout.rows.map((shot, index) => {
+    const center = top + step * (index + .5)
+    const baseline = center + size * .34
+    const thickness = step * (style.detail ? .45 : .31)
+    return `<g data-shot="${shot.index + 1}"${shot.corrected ? ' data-corrected="true"' : ''}>`
+      + text(shot.label, left, baseline, size)
+      + `<rect x="${barStart}" y="${center - thickness / 2}" width="${barWidth}" height="${thickness}" fill="${color}" opacity=".14" rx="${thickness / 2}"/><rect data-shot-bar="" x="${barStart}" y="${center - thickness / 2}" width="${(barWidth * shot.fraction).toFixed(6)}" height="${thickness}" fill="${accent}" rx="${thickness / 2}"/>`
+      + (style.distances ? text(`${Math.round(shot.meters!)} m`, right - 174, baseline, size * .85, 'end') : '')
+      + text(`${shot.pace}/km`, right, baseline, size, 'end', 750) + '</g>'
+  }).join('')
+  const footerY = height * .932
+  const footer = style.summary
+    ? `<path d="M${left} ${footerY - 37} H${right}" stroke="${accent}" opacity=".65"/>`
+      + text(`${(layout.meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`, left, footerY + 17, 39)
+      + text(formatPace(Math.round(layout.seconds)), width / 2, footerY + 17, 39, 'middle')
+      + text(`${formatPace(Math.round(layout.pace!))}/km`, right, footerY + 17, 39, 'end')
+    : ''
+  return header + rows + footer
+    + (layout.omitted ? text(`${layout.omitted} sem dados suficientes`, right, 280, 25, 'end') : '')
+}
+
 export function createExportSvg(
   data: StickerData,
   appearance: CompositionAppearance,
@@ -237,7 +279,11 @@ export function createExportSvg(
   const margin = compact ? 82 : 96
   const titleLines = wrapExportText(data.title, compact ? 25 : 28, 2)
   const defs = `<defs><linearGradient id="dark-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#252d39"/><stop offset=".72" stop-color="#0b0e13"/></linearGradient><linearGradient id="clean-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf2"/><stop offset="1" stop-color="#e9dfd1"/></linearGradient></defs>`
-  const bg = transparent || options.hasPhoto ? '' : background(template, width, height, accent)
+  const shotBackground = appearance.preset === 'intervals' ? appearance.shots?.background : undefined
+  const bg = transparent || options.hasPhoto ? ''
+    : shotBackground === 'ink' || shotBackground === 'paper'
+      ? `<rect width="${width}" height="${height}" fill="${shotBackground === 'ink' ? '#0b0e13' : '#fffaf2'}"/>`
+      : background(template, width, height, accent)
   let content = ''
 
   if (appearance.preset) {
@@ -381,7 +427,10 @@ export async function renderExport(
   const output = format === 'transparent' ? cropTransparentCanvas(canvas) : canvas
   const blob = await canvasToBlob(output)
   if (blob.type !== 'image/png' || blob.size < 1_000) throw new Error('O arquivo PNG gerado é inválido ou está vazio.')
-  return { blob, width: output.width, height: output.height, filename: buildExportFilename(distance, format) }
+  const layout = appearance.preset === 'intervals' ? layoutShots(data.shots ?? [], data.shotPage) : null
+  const filename = buildExportFilename(distance, format)
+  return { blob, width: output.width, height: output.height,
+    filename: layout && layout.pages > 1 ? filename.replace(/\.png$/, `-pagina-${layout.page + 1}.png`) : filename }
 }
 
 export function downloadExport(result: ExportResult): void {

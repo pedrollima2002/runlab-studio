@@ -1,4 +1,5 @@
 import type { ActivityLap } from './activity-types.ts'
+import type { Shot } from './interval-art.ts'
 import { measureRange, type ActivitySeries, type DistanceSource, type MeasuredRange, type TimeRange } from './activity-series.ts'
 
 export const intervalDetectionDefaults = { minimumEffortSeconds: 20, minimumRecoverySeconds: 15, minimumSpeedRatio: 1.25, maximumSampleSeconds: 15 }
@@ -22,6 +23,7 @@ export function calculateIntervalCorrection(meters: number, mode: 'pace' | 'time
 }
 export type IntervalIssue = { id: string; reason: 'distance' | 'time' }
 export type IntervalTotals = {
+  shots: Shot[]
   repetitions: number
   meters: number | null
   seconds: number
@@ -168,6 +170,7 @@ export function summarizeIntervals(selection: IntervalSelection[]): IntervalTota
   return {
     repetitions: ranges.length, meters, seconds, pace: issues.length === 0 && positiveFinite(combinedPace) ? combinedPace : null,
     issues,
+    shots: metrics.map((row, index) => ({ meters: row.meters, seconds: row.seconds, corrected: Boolean(selection[index].correction) })),
     distanceSources: [...new Set(selection.flatMap(item => item.correction ? [] : item.measured.distanceSources))],
     manuallyCorrected: selection.some(item => item.correction !== undefined),
     heartRate: hasHeartCoverage ? ranges.reduce((total, row) => total + (row.heartRate ?? 0) * row.heartCoverageSeconds, 0) / heartSeconds : null,
