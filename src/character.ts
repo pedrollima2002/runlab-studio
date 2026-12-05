@@ -3,6 +3,12 @@ export type CharacterKind = keyof typeof characterNames
 export type Character = { kind: CharacterKind; color: string; size: number; x: number; y: number; speed: number; visible: boolean }
 export const defaultCharacter: Character = { kind: 'run', color: '#ff914d', size: 132, x: .83, y: .87, speed: 1, visible: true }
 
+export function characterForSticker(character: Character | null | undefined, ready: boolean, strength: boolean, positioned = false) {
+  if (!ready || positioned || !character || character.x !== defaultCharacter.x || character.size !== defaultCharacter.size
+    || (character.y !== defaultCharacter.y && !(strength && character.y === .46))) return character
+  return { ...character, x: .92, y: strength ? .46 : .06 }
+}
+
 export function isCharacter(value: unknown): value is Character {
   if (!value || typeof value !== 'object') return false
   const c = value as Partial<Character>

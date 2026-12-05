@@ -18,6 +18,7 @@ export type StickerData = {
   shots?: Shot[]
   shotPage?: number
   character?: Character | null
+  characterPositionExplicit?: boolean
   title: string
   date?: string
   metrics: StickerMetric[]

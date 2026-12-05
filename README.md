@@ -56,6 +56,10 @@ Chrome/Chromium desktop foi exercitado com upload, enquadramento, download e dec
 
 Em **Modelos prontos**, escolha **Clássico**, **Desempenho**, **Percurso GPS**, **Minimalista**, **Resumo completo** ou **Intervalados**. As miniaturas usam os valores disponíveis na edição. Percurso GPS requer uma rota real. Intervalados requer uma figurinha criada com tiros selecionados em Análises. O visual de qualquer modelo pode ser salvo separadamente em **Modelos personalizados**.
 
+Os modelos reservam uma área para cada métrica. Rótulos quebram de acordo com a largura disponível, valores e unidades permanecem juntos, e a grade usa mais linhas quando precisa de espaço. Prévia, PNG e MP4 usam a mesma composição vetorial.
+
+Para verificar as caixas de texto e os PNGs em Chromium, execute `npx playwright-core install chromium` e `npm run test:layout`. Com um Chromium que ofereça gravação H.264, use `npm run test:layout -- --video` para conferir também os MP4s. Para indicar outro executável, defina `CHROMIUM_PATH`.
+
 O gráfico mantém a ordem dos tiros e usa a distância e o tempo efetivos, incluindo correções manuais. Cada barra representa a velocidade média do tiro em relação à mais alta da seleção, com uma base mínima de 10% da largura. O resumo soma distâncias e tempos e calcula o pace pelo tempo total dividido pela distância total. Você pode alterar fundo, cor de destaque, cor do texto, densidade das linhas, distância individual e resumo. Acima de 20 tiros, escolha e exporte uma página por vez. As barras de todas as páginas usam a mesma escala.
 
 ### Personagens animados e vídeo

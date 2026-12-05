@@ -390,3 +390,5 @@ details[open] > summary svg { transform: rotate(180deg); }
 .history-detail dd { margin: 0; font-weight: 700; }
 .history-trend { margin: 0; max-width: 40rem; }
 .history-trend svg { display: block; width: 100%; }
+
+.strength-editor { min-width: 0; overflow-wrap: anywhere; }
