@@ -84,10 +84,18 @@
 - [x] 5C — Arraste e pinça nos personagens, com posição e escala compartilhadas por prévia, PNG, MP4 e modelos pessoais.
 - [ ] Validar a prévia da 5C em aparelhos Android e iOS e aprovar a publicação.
 
-## Etapas posteriores — contas, histórico, evolução e IA
+## Próximos prompts
+
+- [ ] Prompt 14 — Multiesportes.
+- [ ] Prompt 15 — Contas opcionais e histórico.
+
+### Escopo do Prompt 15
 
 - [ ] Adicionar Supabase Auth opcional e salvar atividades com autorização.
 - [ ] Implementar histórico, comparação contextualizada, RLS, logout e exclusão.
+
+## Etapas posteriores — evolução e IA
+
 - [ ] Adicionar API de IA opcional em backend seguro com limites e alternativa em caso de indisponibilidade.
 - [ ] Validar segurança e implantação.
 
