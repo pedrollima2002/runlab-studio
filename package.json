@@ -11,7 +11,8 @@
     "test": "node --test --experimental-strip-types src/*.test.ts",
     "lint": "eslint src",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:layout": "node --experimental-strip-types tests/sticker-layout.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.2.0",
     "eslint": "^9.37.0",
     "eslint-plugin-react-hooks": "^7.0.0",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
