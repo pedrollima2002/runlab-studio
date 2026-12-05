@@ -33,6 +33,8 @@ export type ActivitySample = {
   heartRateBpm?: number
   altitudeMeters?: number
   speedMetersPerSecond?: number
+  cadenceRpm?: number
+  powerWatts?: number
   position?: ActivityPosition
 }
 
@@ -100,6 +102,8 @@ export type ActivityCandidate = {
     heartRateBpm?: number | null
     altitudeMeters?: number | null
     speedMetersPerSecond?: number | null
+    cadenceRpm?: number | null
+    powerWatts?: number | null
     position?: ActivityPosition | null
     segmentId?: string
   }>

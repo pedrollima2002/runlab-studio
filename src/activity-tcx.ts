@@ -113,6 +113,8 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
       heartRateBpm: nestedNumber(trackpoint, ['HeartRateBpm', 'Value']),
       altitudeMeters: number(trackpoint.AltitudeMeters),
       speedMetersPerSecond: extensionMetric(trackpoint.Extensions, 'speed'),
+      cadenceRpm: number(trackpoint.Cadence),
+      powerWatts: extensionMetric(trackpoint.Extensions, 'watts'),
       position: position(trackpoint),
       segmentId,
     }]
@@ -125,6 +127,8 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
   if (samples.some((sample) => sample.position)) availableFields.push('GPS')
   if (samples.some((sample) => sample.altitudeMeters !== null)) availableFields.push('altitude')
   if (lapsXml.length) availableFields.push('voltas originais')
+  if (lapMetrics.some(lap => lap.cadence !== null) || samples.some(sample => sample.cadenceRpm !== null)) availableFields.push('cadência')
+  if (lapMetrics.some(lap => lap.power !== null) || samples.some(sample => sample.powerWatts !== null)) availableFields.push('potência')
   if (samples.some((sample) => sample.speedMetersPerSecond !== null)) availableFields.push('velocidade')
 
   const ends = new Map<number, string>()
