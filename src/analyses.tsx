@@ -1,3 +1,6 @@
+import { useAccount } from './account.tsx'
+import { activityForHistory } from './activity-history-data.ts'
+import { SaveActivity } from './history.tsx'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Activity, AlertTriangle, CheckCircle2, FileCheck2, FileUp, HeartPulse, LoaderCircle, LockKeyhole, RotateCcw, Route, Sparkles, Timer, Trash2 } from 'lucide-react'
@@ -100,6 +103,7 @@ function EmptyImporter({ inputRef, state, onFile }: {
 }
 
 function ActivitySummary({ activity, sport, onChoose, onClear, onReplace, onCreate }: { activity: NormalizedActivity; sport: EnduranceSport | null; onChoose: (sport: EnduranceSport) => void; onClear: () => void; onReplace: () => void; onCreate: (totals?: ExportableIntervals) => void }) {
+  const { user } = useAccount()
   const cycling = sport === 'cycling'
   const series = useMemo(() => buildActivitySeries(activity, cycling), [activity, cycling])
   const route = useMemo(() => {
@@ -126,6 +130,7 @@ function ActivitySummary({ activity, sport, onChoose, onClear, onReplace, onCrea
         <span className="field-help">O arquivo não identifica corrida ou ciclismo com clareza. Para musculação, cadastre os exercícios manualmente.</span>
       </label>}
       {sport && !transferable && <p className="activity-transfer-help">A figurinha exige distância e duração válidas nesta atividade.</p>}
+      {user && transferable && <SaveActivity activity={activityForHistory(adaptActivityToStudio({ ...activity, sport }, createDefaultEditorState()))} />}
     </section>
 
     <section className="panel content-panel" aria-labelledby="activity-summary-title">
@@ -207,6 +212,7 @@ export function Analyses() {
     setState({ status: 'processing', message: `Processando ${file.name} localmente…` })
     try {
       const activity = await importActivityFile(file)
+      setSport(current => importedSport(activity.sport) ?? current)
       setState({ status: 'success', message: 'Atividade importada.', activity })
     } catch (error) {
       const message = error instanceof ActivityImportError || error instanceof Error ? error.message : 'Não foi possível importar este arquivo.'
@@ -251,14 +257,19 @@ export function Analyses() {
     <div className="page-heading analysis-page-heading">
       <span className="eyebrow"><Route size={17} aria-hidden="true" /> Análises RUNLAB</span>
       <h1>{sport === 'running' ? 'Análise de Corridas' : sport === 'cycling' ? 'Análise de Ciclismo' : 'Treinos de Musculação'}</h1>
-      <SportSelector sport={sport} onChange={setSport} />
+      <SportSelector sport={sport} onChange={next => {
+        if (next === sport || state.status === 'processing') return
+        if (state.status === 'success' && !window.confirm('Trocar de modalidade e fechar a atividade importada?')) return
+        if (state.status === 'success') clearActivity()
+        setSport(next)
+      }} />
       {sport === 'strength' ? <p>Cadastre exercícios, séries e cargas no Estúdio.</p> : <p>Importe FIT ou TCX para conferir métricas e gráficos da atividade.</p>}
       {sport !== 'running' && <button className="button" type="button" onClick={newSportEdition}>{sport === 'cycling' ? 'Registrar pedal manualmente' : 'Registrar treino de musculação'}</button>}
       {sport === 'running' && <Link className="button" to="/estudio">Abrir Estúdio</Link>}
     </div>
     <section className="analysis-privacy panel"><LockKeyhole aria-hidden="true" /><div><h2>Privado por padrão, sem cadastro</h2><p>O arquivo é processado neste navegador, não é enviado para APIs e não é salvo em servidor. Rotas GPS podem revelar locais sensíveis.</p></div><Timer aria-hidden="true" /></section>
     {state.status === 'success'
-      ? <ActivitySummary activity={state.activity} sport={activeSport} onChoose={setOverride} onClear={clearActivity} onCreate={totals => createSticker(state.activity, totals)} onReplace={() => inputRef.current?.click()} />
+      ? <ActivitySummary activity={state.activity} sport={activeSport} onChoose={chosen => { setOverride(chosen); setSport(chosen) }} onClear={clearActivity} onCreate={totals => createSticker(state.activity, totals)} onReplace={() => inputRef.current?.click()} />
       : sport !== 'strength' && <EmptyImporter inputRef={inputRef} state={state} onFile={handleFile} />}
     {state.status === 'success' && <input ref={inputRef} accept=".fit,.tcx,application/vnd.ant.fit,application/xml,text/xml" aria-label="Escolher outra atividade" className="sr-only" onChange={handleFile} type="file" />}
   </>

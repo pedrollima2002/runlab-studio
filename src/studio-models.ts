@@ -56,6 +56,8 @@ export function captureModelStyle(state: EditorState, format: ExportFormat): Sty
 export function applyModelStyle(state: EditorState, model: SavedModel, available: MetricKey[]) {
   const { appearance, route, character, photo, format } = model.style
   const next = appearanceOf(appearance)
+  if (next.preset === 'intervals' && state.sport && state.sport !== 'running') delete next.preset
+  if (next.preset === 'route' && state.sport === 'strength') delete next.preset
   for (const key of METRICS) if (available.includes(key) || next.visibility[key] !== undefined) next.visibility[key] = metricIsVisible(next, key) && available.includes(key)
   if (!available.some(key => metricIsVisible(next, key)) && available.length) next.visibility[available[0]] = true
   return {

@@ -1,3 +1,7 @@
+import { useAccount } from './account.tsx'
+import { SaveActivity } from './history.tsx'
+import { activityForHistory } from './activity-history-data.ts'
+import { CloudModelLibrary } from './cloud-model-library.tsx'
 import { averageSpeedKmh, emptyWorkout, sportNames, summarizeWorkout, type Sport } from './sports.ts'
 import { StrengthEditor } from './strength-editor.tsx'
 import { SportSelector } from './sport-selector.tsx'
@@ -97,6 +101,7 @@ function Group({ title, children, open = false, onToggle }: {
 }
 
 export function Studio() {
+  const { user } = useAccount()
   const { editorState: sessionEditorState, setEditorState: setSessionEditorState, route: sessionRoute, setRoute: setSessionRoute } = useStudioSession()
   const [lostImportedSession] = useState(() => sessionEditorState === null && importedSessionWasLost())
   const [initialEditorState] = useState(() => sessionEditorState ?? (lostImportedSession ? createEmptyEditorState() : createDefaultEditorState()))
@@ -719,6 +724,8 @@ export function Studio() {
           </>}
         </Group>
 
+        {user && <SaveActivity activity={validForExport ? activityForHistory(history.present) : null} />}
+
         {!strength && <Group title="Trajeto GPS" open>
           {!importedProvenance ? <p className="field-help">A linha exibida na edição manual é apenas ilustrativa e não representa um percurso GPS real.</p> : sessionRoute && routeDrawing?.paths.length ? <div className="route-controls">
             <p className="route-status">Trajeto real importado · {sessionRoute.originalPointCount.toLocaleString('pt-BR')} pontos originais · {routeDrawing.simplifiedPointCount.toLocaleString('pt-BR')} no desenho.</p>
@@ -928,6 +935,11 @@ export function Studio() {
             setExportStatus({ state: 'idle', message: '' })
           }} />
         </Group>
+        <CloudModelLibrary state={history.present} format={exportFormat} disabled={exportStatus.state === 'processing'} onApply={model => {
+          setShotPage(0)
+          dispatchHistory({ type: 'update', next: applyModelStyle(history.present, model, availableMetrics) })
+        }} />
+
 
         <Group title="Personagem animado">
           <fieldset className="field-grid" disabled={exportStatus.state === 'processing'}>

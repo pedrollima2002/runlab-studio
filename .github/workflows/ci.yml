@@ -18,3 +18,26 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+
+  database-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testar isolamento com papéis do PostgreSQL
+        env:
+          RUNLAB_TEST_POSTGRES: ${{ job.services.postgres.id }}
+        run: |
+          set -e
+          docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/postgres_bootstrap.sql
+          docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202612050001_runlab_accounts.sql
+          docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/owner_isolation.sql

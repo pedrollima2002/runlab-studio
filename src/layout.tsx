@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Activity, ArrowUpRight } from 'lucide-react'
+import { useAccount } from './account.tsx'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 const links = [
@@ -15,6 +16,7 @@ export function Brand() {
 }
 
 export function Layout() {
+  const { user } = useAccount()
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
   useEffect(() => {
@@ -33,10 +35,10 @@ export function Layout() {
         <nav aria-label="Navegação principal">
           {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
         </nav>
-        <NavLink className="sign-in" to="/entrar">Entrar <ArrowUpRight size={15} aria-hidden="true" /></NavLink>
+        <NavLink className="sign-in" to={user ? '/perfil' : '/entrar'}>{user ? 'Minha conta' : 'Entrar'} <ArrowUpRight size={15} aria-hidden="true" /></NavLink>
       </div>
     </header>
     <main id="conteudo" className="wrap" tabIndex={-1}><Outlet /></main>
-    <footer><div className="wrap footer-inner"><Link to="/"><Brand /></Link><span>Ferramentas para corredores amadores</span></div></footer>
+    <footer><div className="wrap footer-inner"><Link to="/"><Brand /></Link><span>Ferramentas para treinos e atividades</span></div></footer>
   </>
 }
