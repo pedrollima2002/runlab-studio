@@ -1,4 +1,4 @@
-import { isCharacter, type Character } from './character.ts'
+import { characterForSticker, isCharacter, type Character } from './character.ts'
 import { shotStyleDefaults } from './interval-art.ts'
 import type { ExportFormat } from './export-engine.ts'
 import { defaultPhotoAdjustments, isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
@@ -49,7 +49,7 @@ function photoOf({ zoom, focalX, focalY, darkness, gradient }: PhotoAdjustments)
 export function captureModelStyle(state: EditorState, format: ExportFormat): Style {
   return {
     appearance: appearanceOf(state.appearance), route: routeOf(state.routeAppearance),
-    character: characterOf(state.character), photo: photoOf(state.photoPreferences ?? defaultPhotoAdjustments), format,
+    character: characterOf(characterForSticker(state.character, Boolean(state.appearance.preset), state.sport === 'strength', state.characterPositionExplicit)), photo: photoOf(state.photoPreferences ?? defaultPhotoAdjustments), format,
   }
 }
 
@@ -62,7 +62,7 @@ export function applyModelStyle(state: EditorState, model: SavedModel, available
   if (!available.some(key => metricIsVisible(next, key)) && available.length) next.visibility[available[0]] = true
   return {
     ...state, appearance: next, routeAppearance: { ...routeOf(route), privacyTrimMeters: state.routeAppearance.privacyTrimMeters },
-    character: characterOf(character), photoPreferences: photoOf(photo), preferredFormat: format,
+    character: characterOf(character), characterPositionExplicit: character ? true : undefined, photoPreferences: photoOf(photo), preferredFormat: format,
   }
 }
 

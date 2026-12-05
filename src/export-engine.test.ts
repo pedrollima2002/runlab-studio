@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildExportFilename, createExportSvg, exportFormatDetails, wrapExportText } from './export-engine.ts'
+import { buildExportFilename, createExportSvg, exportFormatDetails } from './export-engine.ts'
 import { createDefaultEditorState } from './studio-config.ts'
 import type { StickerData } from './sticker-data.ts'
 import { createRouteDrawing, type ActivityRoute } from './route-geometry.ts'
@@ -99,8 +99,8 @@ describe('planejamento da exportação', () => {
     const state = createDefaultEditorState()
     const accented = { ...data, title: 'São João & ação <rápida> — 10 km' }
     const svg = createExportSvg(accented, state.appearance, 'story').svg
-    assert.match(svg, /São João &amp; ação &lt;rápida&gt; —/)
-    assert.match(svg, />10 km</)
+    assert.match(svg, /aria-label="São João &amp; ação &lt;rápida&gt; — 10 km"/)
+    assert.match(svg, /10 km<\/text>/)
     assert.doesNotMatch(svg, /<rápida>/)
   })
 
@@ -113,11 +113,14 @@ describe('planejamento da exportação', () => {
     assert.deepEqual(data, originalData)
   })
 
-  it('quebra e limita títulos longos sem cortar a exportação', () => {
-    const lines = wrapExportText('Treino progressivo muito longo na orla da cidade ao amanhecer', 20, 2)
-    assert.equal(lines.length, 2)
-    assert.ok(lines.every((line) => line.length <= 20))
-    assert.match(lines[1], /…$/)
+  it('mantém títulos longos completos em múltiplas linhas', () => {
+    const title = 'Treino progressivo muito longo na orla da cidade ao amanhecer'
+    const state = createDefaultEditorState()
+    const svg = createExportSvg({ ...data, title }, state.appearance, 'feed').svg
+    const lines = [...svg.matchAll(/data-role="title"[^>]*>([^<]+)<\/text>/g)].map(match => match[1])
+    assert.ok(lines.length >= 2)
+    assert.equal(lines.join(' '), title)
+    assert.doesNotMatch(svg, /…/)
   })
 
   it('cria nome previsível e seguro para download', () => {
@@ -197,4 +200,15 @@ describe('Etapa 4D · trajeto na composição canônica', () => {
     assert.match(svg, /Ritmo médio/)
     assert.match(svg, /<rect width="1080" height="1920"/)
   })
+})
+
+it('reposiciona somente o personagem padrão e preserva as coordenadas escolhidas', () => {
+  const appearance = { ...createDefaultEditorState().appearance, preset: 'classic' as const }
+  const character = { kind: 'bike' as const, x: .83, y: .87, size: 132, color: '#ff914d', speed: 1, visible: true }
+  const automatic = createExportSvg({ ...data, character }, appearance, 'feed').svg
+  const manual = createExportSvg({ ...data, character, characterPositionExplicit: true }, appearance, 'feed').svg
+  const original = createExportSvg({ ...data, character }, { ...appearance, preset: undefined }, 'feed').svg
+  const transform = (svg: string) => svg.match(/data-character="bike" transform="([^"]+)"/)?.[1]
+  assert.notEqual(transform(automatic), transform(manual))
+  assert.equal(transform(manual), transform(original))
 })

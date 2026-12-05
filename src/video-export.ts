@@ -1,4 +1,4 @@
-import { clipDuration, drawCharacter } from './character.ts'
+import { characterForSticker, clipDuration, drawCharacter } from './character.ts'
 import { buildExportFilename, renderComposition, type ExportResult, type PhotoComposition } from './export-engine.ts'
 import type { StickerData } from './sticker-data.ts'
 import type { Appearance } from './studio-config.ts'
@@ -28,7 +28,7 @@ export async function renderVideo(
 ): Promise<ExportResult> {
   const mimeType = videoMimeType()
   if (!mimeType) throw new Error('Este navegador não oferece gravação local de MP4 H.264. O PNG está disponível.')
-  const character = data.character
+  const character = characterForSticker(data.character, Boolean(appearance.preset), Boolean(data.muscleGroups), data.characterPositionExplicit)
   if (!character?.visible) throw new Error('Ative um personagem para exportar o vídeo.')
   signal.throwIfAborted()
   const base = await renderComposition({ ...data, character: null }, appearance, format, photo)

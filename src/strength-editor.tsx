@@ -4,7 +4,7 @@ export function StrengthEditor({ workout, onChange }: { workout: Workout; onChan
   const summary = summarizeWorkout(workout)
   const setExercises = (exercises: Exercise[]) => onChange({ ...workout, exercises })
   const update = (index: number, exercise: Exercise) => setExercises(workout.exercises.map((current, i) => i === index ? exercise : current))
-  return <div className="customization-stack">
+  return <div className="customization-stack strength-editor">
     <label className="field">Exercícios da biblioteca
       <select value="" disabled={workout.exercises.length >= MAX_EXERCISES} onChange={event => {
         const item = exercises[Number(event.target.value)]
