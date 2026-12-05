@@ -1,3 +1,5 @@
+import { muscleArtwork } from './muscle-art.ts'
+import { muscleNames } from './sports.ts'
 import type { StickerData, StickerMetric } from './sticker-data.ts'
 import { characterMarkup } from './character.ts'
 import { layoutShots, shotStyleDefaults } from './interval-art.ts'
@@ -5,7 +7,7 @@ import { formatPace } from './pace.ts'
 import { accentColors, textColors, type Appearance, type Template } from './studio-config.ts'
 import { calculatePhotoPlacement, normalizePhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 
-export type CompositionAppearance = Pick<Appearance, 'template' | 'accentColor' | 'textColor' | 'layout' | 'mode' | 'preset' | 'shots'>
+export type CompositionAppearance = Pick<Appearance, 'template' | 'accentColor' | 'textColor' | 'layout' | 'mode' | 'preset' | 'shots' | 'muscleMap'>
 
 export const exportFormats = ['transparent', 'story', 'feed'] as const
 export type ExportFormat = typeof exportFormats[number]
@@ -211,7 +213,7 @@ function readyArtwork(data: StickerData, appearance: CompositionAppearance, widt
     }).join('')
     return header + rows
   }
-  const featured = data.metrics.find(item => item.key === (preset === 'performance' ? 'pace' : 'distance')) ?? data.metrics[0]
+  const featured = data.metrics.find(item => item.key === (preset === 'performance' ? (data.metrics.some(metric => metric.key === 'speed') ? 'speed' : 'pace') : 'distance')) ?? data.metrics[0]
   const others = data.metrics.filter(item => item !== featured)
   const featuredY = height * .48
   if (preset === 'performance') {
@@ -286,7 +288,16 @@ export function createExportSvg(
       : background(template, width, height, accent)
   let content = ''
 
-  if (appearance.preset) {
+  if (data.muscleGroups) {
+    const titleY = compact ? 215 : 340
+    const mapY = compact ? 425 : 630
+    const mapScale = compact ? 2 : 2.75
+    const muscleLabels = data.muscleGroups.map(group => muscleNames[group])
+    const map = appearance.muscleMap === false
+      ? textLines(Array.from({ length: Math.ceil(muscleLabels.length / 3) }, (_, index) => muscleLabels.slice(index * 3, index * 3 + 3).join(' · ')), width / 2, mapY, 31, color, 'middle')
+      : muscleArtwork(data.muscleGroups, accent, color, width / 2 - 105 * mapScale, mapY, mapScale)
+    content = `<g data-sport="strength">${brand(margin, compact ? 100 : 170, color, accent)}${textLines(titleLines, margin, titleY, compact ? 62 : 72, color)}${data.date ? `<text x="${margin}" y="${titleY + 115}" fill="${color}" font-size="29">${escapeXml(data.date)}</text>` : ''}${map}${metricGrid(data.metrics, margin, compact ? 1010 : 1450, width - margin * 2, color, accent, template, appearance.layout, compact)}</g>`
+  } else if (appearance.preset) {
     content = `<g data-ready-model="${appearance.preset}">${readyArtwork(data, appearance, width, height, color, accent)}</g>`
   } else if (template === 'Minimal') {
     const titleY = compact ? 350 : 620

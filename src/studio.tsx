@@ -1,3 +1,6 @@
+import { averageSpeedKmh, emptyWorkout, sportNames, summarizeWorkout, type Sport } from './sports.ts'
+import { StrengthEditor } from './strength-editor.tsx'
+import { SportSelector } from './sport-selector.tsx'
 import { useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Calculator, CheckCircle2, ChevronDown, Crosshair, Download, ImageOff, ImagePlus, LoaderCircle, Redo2, RotateCcw, ScanLine, Share2, ShieldCheck, Trash2, Undo2 } from 'lucide-react'
 import { enableManualMetricEditing, restoreImportedMetrics } from './activity-to-studio'
@@ -25,6 +28,7 @@ import {
   DRAFT_STORAGE_KEY,
   editorHistoryReducer,
   formatActivityDate,
+  metricIsVisible,
   parseDraft,
   resetTemplateColors,
   restoreDefaultAppearance,
@@ -54,6 +58,9 @@ const metricLabels: Record<MetricKey, string> = {
   pace: 'Pace médio',
   heartRate: 'Frequência cardíaca',
   elevation: 'Elevação',
+  speed: 'Velocidade média',
+  exercises: 'Exercícios',
+  sets: 'Séries',
 }
 
 const layoutOptions: { value: StickerLayout; label: string; description: string }[] = [
@@ -114,6 +121,12 @@ export function Studio() {
   const dragFrame = useRef<number | null>(null)
   const pendingFocus = useRef<{ focalX: number; focalY: number } | null>(null)
   const { activity, appearance, routeAppearance, character } = history.present
+  const sport = history.present.sport ?? 'running'
+  const workout = history.present.workout ?? emptyWorkout
+  const strength = sport === 'strength'
+  const cycling = sport === 'cycling'
+  const workoutSummary = useMemo(() => summarizeWorkout(workout), [workout])
+  const fallbackTitle = strength ? 'Seu treino' : cycling ? 'Seu pedal' : 'Sua corrida'
   const photoAdjustments = history.present.photoPreferences ?? defaultPhotoAdjustments
   const exportFormat = history.present.preferredFormat ?? 'story'
   const importedProvenance = history.present.provenance.kind === 'imported' ? history.present.provenance : null
@@ -172,13 +185,20 @@ export function Studio() {
   const heartRate = activity.heartRate.trim()
   const elevation = activity.elevation.trim()
   const heartRateValid = heartRate === '' || (/^\d+$/.test(heartRate) && Number(heartRate) > 0 && Number(heartRate) <= 250)
-  const elevationValid = elevation === '' || (/^\d+(?:[.,]\d+)?$/.test(elevation) && Number(elevation.replace(',', '.')) >= 0)
+  const elevationValid = elevation === '' || (/^\d+(?:[.,]\d+)?$/.test(elevation) && Number.isFinite(Number(elevation.replace(',', '.'))))
+  const validForExport = strength ? workoutSummary.valid && (!activity.duration.trim() || parsedDuration !== null)
+    : calculation.ok && heartRateValid && elevationValid
+  const speed = averageSpeedKmh(importedMetricsLocked ? importedProvenance!.reference.distanceMeters : parsedDistance === null ? null : parsedDistance * 1000,
+    importedMetricsLocked ? importedProvenance!.reference.durationSeconds : parsedDuration)
+  const speedText = speed?.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) ?? '—'
   const routeDrawing = useMemo(
     () => sessionRoute ? createRouteDrawing(sessionRoute, routeAppearance.privacyTrimMeters) : null,
     [sessionRoute, routeAppearance.privacyTrimMeters],
   )
 
-  const availableMetrics: MetricKey[] = ['distance', 'duration', 'pace']
+  const availableMetrics: MetricKey[] = strength
+    ? ['exercises', 'sets', ...(parsedDuration ? ['duration' as const] : [])]
+    : ['distance', 'duration', cycling ? 'speed' : 'pace']
   if (heartRate && heartRateValid) availableMetrics.push('heartRate')
   if (elevation && elevationValid) availableMetrics.push('elevation')
   const shots = importedProvenance?.reference.intervalShots
@@ -190,10 +210,14 @@ export function Studio() {
     : importedProvenance?.reference.durationBasis === 'elapsed'
       ? 'Tempo decorrido'
       : 'Tempo'
-  const allMetrics: StickerMetric[] = [
+  const allMetrics: StickerMetric[] = strength ? [
+    { key: 'exercises', label: 'Exercícios', value: String(workoutSummary.exercises), unit: '' },
+    { key: 'sets', label: 'Séries', value: String(workoutSummary.sets), unit: '' },
+    ...(parsedDuration ? [{ key: 'duration' as const, label: 'Duração', value: activity.duration.trim(), unit: '' }] : []),
+  ] : [
     { key: 'distance', label: importedMetricsLocked && importedProvenance?.reference.estimatedIntervalDistance ? 'Distância est. dos tiros' : isIntervals ? 'Distância dos tiros' : 'Distância', value: parsedDistance === null ? '—' : formatDistance(parsedDistance), unit: 'km' },
     { key: 'duration', label: durationStickerLabel, value: parsedDuration === null ? '—' : activity.duration.trim(), unit: '' },
-    { key: 'pace', label: 'Ritmo médio', value: pace, unit: 'min/km' },
+    cycling ? { key: 'speed', label: 'Velocidade média', value: speedText, unit: 'km/h' } : { key: 'pace', label: 'Ritmo médio', value: pace, unit: 'min/km' },
     ...(heartRate && heartRateValid ? [{ key: 'heartRate' as const, label: 'FC média', value: heartRate, unit: 'bpm' }] : []),
     ...(elevation && elevationValid ? [{ key: 'elevation' as const, label: importedProvenance ? 'Subida acumulada' : 'Elevação', value: elevation.replace('.', ','), unit: 'm' }] : []),
   ]
@@ -202,9 +226,10 @@ export function Studio() {
     shots,
     shotPage,
     character,
-    title: activity.title.trim() || 'Sua corrida',
+    title: activity.title.trim() || fallbackTitle,
+    ...(strength ? { muscleGroups: workoutSummary.groups } : {}),
     date: formatActivityDate(activity.date),
-    metrics: allMetrics.filter((metric) => appearance.visibility[metric.key] && (!appearance.preset || metric.value !== '—')),
+    metrics: allMetrics.filter((metric) => metricIsVisible(appearance, metric.key) && (!appearance.preset || metric.value !== '—')),
     ...(importedProvenance
       ? { route: sessionRoute && routeDrawing ? { drawing: routeDrawing, appearance: routeAppearance } : null }
       : {}),
@@ -229,6 +254,15 @@ export function Studio() {
         gradient: photoAdjustments.gradient,
       }
     : undefined
+
+  function changeSport(nextSport: Sport) {
+    if (nextSport === sport) return
+    if (!window.confirm('Iniciar uma edição em ' + sportNames[nextSport].toLowerCase() + '? Você pode recuperar a edição anterior com Desfazer.')) return
+    const defaults = createEmptyEditorState()
+    dispatchHistory({ type: 'update', next: { ...defaults, sport: nextSport,
+      ...(nextSport === 'running' ? {} : { character: { ...defaultCharacter, kind: nextSport === 'cycling' ? 'bike' : 'lift', y: nextSport === 'strength' ? .46 : defaultCharacter.y } }),
+    } })
+  }
 
   function updateActivity(field: keyof ActivityData, value: string) {
     dispatchHistory({
@@ -393,7 +427,7 @@ export function Studio() {
 
   async function exportSticker() {
     if (exportStatus.state === 'processing') return
-    if (!calculation.ok || !heartRateValid || !elevationValid) {
+    if (!validForExport) {
       setExportStatus({ state: 'error', message: 'Corrija os dados inválidos antes de exportar.' })
       return
     }
@@ -415,7 +449,7 @@ export function Studio() {
 
   async function shareSticker() {
     if (exportStatus.state === 'processing') return
-    if (!calculation.ok || !heartRateValid || !elevationValid) {
+    if (!validForExport) {
       setExportStatus({ state: 'error', message: 'Corrija os dados inválidos antes de compartilhar.' })
       return
     }
@@ -429,7 +463,7 @@ export function Studio() {
     try {
       const result = await renderExport(stickerData, appearance, exportFormat, activity.distance, currentPhotoComposition())
       const file = new File([result.blob], result.filename, { type: 'image/png' })
-      const shareData: ShareData = { files: [file], title: 'RUNLAB Studio', text: 'Minha corrida no RUNLAB Studio' }
+      const shareData: ShareData = { files: [file], title: 'RUNLAB Studio', text: 'Minha atividade no RUNLAB Studio' }
       if (typeof navigator.canShare === 'function' && !navigator.canShare(shareData)) {
         setExportStatus({ state: 'error', message: 'Este navegador não compartilha arquivos PNG. Baixe a imagem e adicione-a manualmente.' })
         return
@@ -448,7 +482,7 @@ export function Studio() {
 
   async function exportAnimation() {
     if (exportFormat === 'transparent' || exportStatus.state === 'processing' || videoAbort.current) return
-    if (!character?.visible || !calculation.ok || !heartRateValid || !elevationValid || !confirmRoutePrivacy()) return
+    if (!character?.visible || !validForExport || !confirmRoutePrivacy()) return
     const controller = new AbortController()
     videoAbort.current = controller
     setExportStatus({ state: 'processing', video: true, message: 'Preparando o vídeo… Mantenha esta aba visível.' })
@@ -582,7 +616,18 @@ export function Studio() {
           </div>
         </Group>
 
-        <Group title="Dados da corrida" open>
+        <SportSelector sport={sport} onChange={changeSport} />
+        <Group title={strength ? 'Dados do treino' : cycling ? 'Dados do pedal' : 'Dados da corrida'} open>
+          {strength ? <>
+            <div className="field-grid">
+              <label className="field">Nome do treino<input maxLength={48} value={activity.title} onBlur={endTyping} onChange={event => updateActivity('title', event.target.value)} /></label>
+              <label className="field">Data opcional<input type="date" value={activity.date} onBlur={endTyping} onChange={event => updateActivity('date', event.target.value)} /></label>
+              <label className="field">Duração opcional<input inputMode="numeric" placeholder="MM:SS ou H:MM:SS" value={activity.duration}
+                aria-invalid={!!activity.duration && parsedDuration === null} onBlur={endTyping} onChange={event => updateActivity('duration', event.target.value)} /></label>
+              <label className="save-toggle"><input type="checkbox" checked={appearance.muscleMap !== false} onChange={event => updateAppearance({ ...appearance, muscleMap: event.target.checked })} />Exibir ilustração muscular</label>
+            </div>
+            <StrengthEditor workout={workout} onChange={next => dispatchHistory({ type: 'update', next: { ...history.present, workout: next } })} />
+          </> : <>
           <div className="field-grid">
             <label className="field">
               Distância (km)
@@ -614,8 +659,8 @@ export function Studio() {
               {!calculation.ok && calculation.durationError && <span className="field-error" id="duration-error">{calculation.durationError}</span>}
             </label>
             <div className="field pace-field">
-              <span>Ritmo médio (min/km)</span>
-              <span className="calculated-value"><Calculator size={16} aria-hidden="true" />{pace}</span>
+              <span>{cycling ? 'Velocidade média (km/h)' : 'Ritmo médio (min/km)'}</span>
+              <span className="calculated-value"><Calculator size={16} aria-hidden="true" />{cycling ? speedText : pace}</span>
               <span className="field-help">{importedMetricsLocked ? hasIntervalCorrections
                 ? 'Inclui as correções de distância e tempo feitas em Análises.'
                 : `Preservado da atividade, com base no ${importedProvenance!.reference.durationBasis === 'timer' ? 'tempo de cronômetro' : 'tempo decorrido'}.` : 'Calculado automaticamente.'}</span>
@@ -662,16 +707,19 @@ export function Studio() {
                 placeholder="Ex.: Corrida de domingo"
                 value={activity.title}
               />
-              <span className="field-help" id="title-help">{activity.title.length}/48 caracteres. Em branco, usa “Sua corrida”.</span>
+              <span className="field-help" id="title-help">{activity.title.length}/48 caracteres. Em branco, usa “{fallbackTitle}”.</span>
             </label>
           </div>
-          <p className="calculation-note">{importedMetricsLocked
+          <p className="calculation-note">{cycling
+            ? 'A velocidade média usa a distância dividida pelo tempo indicado. Para entradas manuais, o RUNLAB considera o tempo informado, inclusive suas pausas.'
+            : importedMetricsLocked
             ? hasIntervalCorrections ? 'O pace combinado usa o tempo total dividido pela distância total dos tiros, com as correções manuais.'
               : `O pace foi preservado da atividade normalizada e usa ${importedProvenance!.reference.durationBasis === 'timer' ? 'o tempo de cronômetro' : 'o tempo decorrido'}. Nenhum tempo em movimento foi inventado.`
             : 'O ritmo médio é calculado com base no tempo informado. Caso sua atividade tenha pausas, o resultado poderá ser diferente do registrado no seu relógio ou aplicativo.'}</p>
+          </>}
         </Group>
 
-        <Group title="Trajeto GPS" open>
+        {!strength && <Group title="Trajeto GPS" open>
           {!importedProvenance ? <p className="field-help">A linha exibida na edição manual é apenas ilustrativa e não representa um percurso GPS real.</p> : sessionRoute && routeDrawing?.paths.length ? <div className="route-controls">
             <p className="route-status">Trajeto real importado · {sessionRoute.originalPointCount.toLocaleString('pt-BR')} pontos originais · {routeDrawing.simplifiedPointCount.toLocaleString('pt-BR')} no desenho.</p>
             {sessionRoute.warnings.map((warning) => <p className="field-help" key={warning}>{warning}</p>)}
@@ -700,7 +748,7 @@ export function Studio() {
             <p>{isIntervals ? 'Trajeto completo oculto nesta figurinha dos tiros.' : routeDrawing?.warning ?? 'Percurso GPS não disponível nesta atividade.'}</p>
             {!isIntervals && <p className="field-help">A figurinha e as métricas continuam editáveis. Importe novamente um FIT/TCX com pelo menos dois pontos válidos para usar um trajeto real.</p>}
           </div>}
-        </Group>
+        </Group>}
 
         <Group title="Fotografia" open>
           <div className="photo-controls">
@@ -820,11 +868,11 @@ export function Studio() {
             </fieldset>
 
             <fieldset><legend>Métricas visíveis</legend>
-              <div className="metric-toggles">{(Object.keys(metricLabels) as MetricKey[]).map((metric) => {
+              <div className="metric-toggles">{(strength ? availableMetrics : (Object.keys(metricLabels) as MetricKey[]).filter(key => !['exercises', 'sets', cycling ? 'pace' : 'speed'].includes(key))).map((metric) => {
                 const available = availableMetrics.includes(metric)
                 return <label className={!available ? 'unavailable-option' : ''} key={metric}>
                   <input
-                    checked={available && appearance.visibility[metric]}
+                    checked={available && metricIsVisible(appearance, metric)}
                     disabled={!available}
                     onChange={(event) => updateVisibility(metric, event.target.checked)}
                     type="checkbox"
@@ -839,7 +887,7 @@ export function Studio() {
 
         <Group title="Modelos prontos" open={readyExpanded} onToggle={setReadyExpanded}>
           {readyExpanded && <ReadyLibrary appearance={appearance} data={{ ...stickerData, shotPage: 0, metrics: allMetrics.filter(metric => metric.value !== '—') }} available={availableMetrics}
-            routeAvailable={Boolean(routeDrawing?.paths.length)} intervalsAvailable={shotLayout.count > 0}
+            routeAvailable={!strength && Boolean(importedProvenance && routeDrawing?.paths.length)} intervalsAvailable={!strength && !cycling && shotLayout.count > 0}
             onApply={preset => { setShotPage(0); dispatchHistory({ type: 'update', next: applyReadyModel(history.present, preset, availableMetrics) }) }}
             onReset={() => updateAppearance({ ...appearance, preset: undefined })} />}
         </Group>
@@ -929,7 +977,7 @@ export function Studio() {
           </fieldset>
           {character?.visible && <>
             <button type="button" className="button export-button" onClick={exportAnimation}
-              disabled={!supportsVideo || exportFormat === 'transparent' || exportStatus.state === 'processing' || !calculation.ok || !heartRateValid || !elevationValid}>
+              disabled={!supportsVideo || exportFormat === 'transparent' || exportStatus.state === 'processing' || !validForExport}>
               Baixar MP4 animado
             </button>
             {!supportsVideo && <p className="field-help">Este navegador não disponibiliza gravação MP4 H.264. Você pode baixar PNG.</p>}
@@ -938,7 +986,7 @@ export function Studio() {
           {exportStatus.state === 'processing' && exportStatus.video && <button type="button" className="button export-button" onClick={() => videoAbort.current?.abort()}>Cancelar vídeo</button>}
           <button
             className="button primary export-button"
-            disabled={exportStatus.state === 'processing' || !calculation.ok || !heartRateValid || !elevationValid}
+            disabled={exportStatus.state === 'processing' || !validForExport}
             onClick={exportSticker}
             type="button"
           >
@@ -948,7 +996,7 @@ export function Studio() {
           </button>
           <button
             className="button share-button"
-            disabled={exportStatus.state === 'processing' || !calculation.ok || !heartRateValid || !elevationValid}
+            disabled={exportStatus.state === 'processing' || !validForExport}
             onClick={shareSticker}
             type="button"
           ><Share2 size={18} aria-hidden="true" />Compartilhar</button>

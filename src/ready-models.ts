@@ -15,9 +15,9 @@ export function isReadyModel(value: unknown): value is ReadyModel {
 }
 
 export function readyAppearance(base: Appearance, preset: ReadyModel, available: MetricKey[]): Appearance {
-  const preferred: MetricKey[] = ['distance', 'duration', 'pace']
-  if (preset === 'performance' || preset === 'complete') preferred.push('heartRate')
-  if (preset === 'complete') preferred.push('elevation')
+  const preferred: MetricKey[] = available.includes('exercises') ? ['exercises', 'duration', 'sets'] : ['distance', 'duration', available.includes('speed') ? 'speed' : 'pace']
+  if (preset === 'performance' || preset === 'complete' || available.includes('speed')) preferred.push('heartRate')
+  if (preset === 'complete' || available.includes('speed')) preferred.push('elevation')
   if (preset === 'minimal') preferred.splice(1, 1)
   const visible = preferred.filter(metric => available.includes(metric))
   if (!visible.length && available.length) visible.push(available[0])
@@ -26,11 +26,14 @@ export function readyAppearance(base: Appearance, preset: ReadyModel, available:
     visibility: {
       distance: visible.includes('distance'), duration: visible.includes('duration'), pace: visible.includes('pace'),
       heartRate: visible.includes('heartRate'), elevation: visible.includes('elevation'),
+      ...(available.includes('speed') ? { speed: visible.includes('speed') } : {}),
+      ...(available.includes('exercises') ? { exercises: visible.includes('exercises'), sets: visible.includes('sets') } : {}),
     },
   }
 }
 
 export function applyReadyModel(state: EditorState, preset: ReadyModel, available: MetricKey[]): EditorState {
+  if (state.sport === 'strength' && (preset === 'intervals' || preset === 'route')) return state
   return {
     ...state, appearance: readyAppearance(state.appearance, preset, available),
     preferredFormat: readyModels[preset].format,

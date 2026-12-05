@@ -1,5 +1,11 @@
 # Progresso do RUNLAB
 
+## Etapa 6A — Multiesportes
+
+Base `2950529` conferida na `main`: 172 testes, lint, TypeScript e build passaram. Após a 6A, passaram 175 testes, lint, TypeScript e build. As fixtures confirmaram identificação FIT/TCX de ciclismo, ausência de modalidade, cadência e potência opcionais, e cálculo de velocidade com a base de tempo declarada. A musculação tem séries editáveis, grupos associados ao cadastro e volume separado por exercício e unidade. Os dois esportes usam o SVG e o exportador já existentes.
+
+O Chromium em 360, 390, 768 e 1280 px confirmou entrada de 30 km em 1 h, importação FIT/TCX, GPS, escolha de esporte em arquivo ambíguo, treino de musculação com exercício de catálogo e personalizado, mapa e PNG. A gravação de musculação em 390 px gerou MP4 Story H.264 1080 × 1920. Testes físicos em Android/iOS seguem para validação da prévia.
+
 ## Etapa 5C — Prompt 13
 
 A linha de base `d9814f8` incluía o Prompt 12 e passou com 166 testes, lint, tipos e build. A biblioteca foi implementada primeiro, com seis layouts e as configurações visuais do editor. A opção Percurso GPS usa somente GPS importado. A opção Intervalados exige uma seleção com métricas por tiro. Rascunhos antigos sem essa lista continuam recuperáveis, e o gráfico exige selecionar os tiros novamente nesses casos.

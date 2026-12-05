@@ -22,10 +22,10 @@ function closestPoint(points: ChartPoint[], time: number) {
   return lo > 0 && time - points[lo - 1].seconds < points[lo].seconds - time ? points[lo - 1] : points[lo]
 }
 
-function ActivityChart({ points, pace, end }: { points: ChartPoint[]; pace?: boolean; end: number }) {
+function ActivityChart({ points, pace, cycling, end }: { points: ChartPoint[]; pace?: boolean; cycling?: boolean; end: number }) {
   const [cursor, setCursor] = useState<number | null>(null)
-  const format = pace ? formatChartPace : (bpm: number) => `${Math.round(bpm)} bpm`
-  const title = pace ? 'Ritmo ao longo da corrida' : 'Frequência cardíaca ao longo da corrida'
+  const format = pace ? formatChartPace : cycling ? (speed: number) => `${speed.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km/h` : (bpm: number) => `${Math.round(bpm)} bpm`
+  const title = pace ? 'Ritmo ao longo da corrida' : cycling ? 'Velocidade ao longo do pedal' : 'Frequência cardíaca ao longo da atividade'
   const drawing = useMemo(() => {
     let min = Infinity
     let max = -Infinity
@@ -43,8 +43,8 @@ function ActivityChart({ points, pace, end }: { points: ChartPoint[]; pace?: boo
   const selected = cursor === null ? undefined : closestPoint(points, cursor)
   return <section className="panel content-panel advanced-panel">
     <h2>{title}</h2>
-    {points.length < 2 ? <p className="muted">{pace ? 'Amostras insuficientes para traçar o ritmo.' : 'Amostras de frequência cardíaca insuficientes para o gráfico.'}</p> : <>
-      <p className="muted">{pace ? 'Velocidade registrada ou ritmo derivado da distância e do tempo entre amostras. Ritmos mais rápidos ficam acima.' : 'Amostras registradas em bpm. Média e máxima do treino estão no resumo.'}</p>
+    {points.length < 2 ? <p className="muted">{pace || cycling ? 'Amostras insuficientes para traçar o gráfico.' : 'Amostras de frequência cardíaca insuficientes para o gráfico.'}</p> : <>
+      <p className="muted">{pace ? 'Velocidade registrada ou ritmo derivado da distância e do tempo entre amostras. Ritmos mais rápidos ficam acima.' : cycling ? 'Velocidade registrada ou derivada da distância e do tempo entre amostras.' : 'Amostras registradas em bpm. Média e máxima do treino estão no resumo.'}</p>
       <div className="chart-axis"><span>{format(pace ? drawing.min : drawing.max)}</span><span>{format(pace ? drawing.max : drawing.min)}</span></div>
       <svg className="activity-chart" viewBox="0 0 600 120" role="img" aria-label={title} onPointerDown={event => {
         const rect = event.currentTarget.getBoundingClientRect()
@@ -52,7 +52,7 @@ function ActivityChart({ points, pace, end }: { points: ChartPoint[]; pace?: boo
         setCursor(Math.max(0, Math.min(end, ratio * end)))
       }} preserveAspectRatio="none">
         <path d="M8 8H592 M8 60H592 M8 112H592" stroke="currentColor" opacity=".22" />
-        <path d={drawing.path} fill="none" stroke={pace ? '#fb923c' : '#fb7185'} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <path d={drawing.path} fill="none" stroke={pace || cycling ? '#fb923c' : '#fb7185'} strokeWidth="2" vectorEffect="non-scaling-stroke" />
         {selected && <circle cx={drawing.x(selected)} cy={drawing.y(selected)} r="5" fill="white" />}
       </svg>
       <label className="range-field">Tempo decorrido · toque no gráfico ou ajuste o cursor
@@ -61,6 +61,14 @@ function ActivityChart({ points, pace, end }: { points: ChartPoint[]; pace?: boo
       <output className="chart-reading">{selected ? `Amostra ${formatChartTime(selected.seconds)} · ${format(selected.value)}${selected.source ? selected.source === 'speed' ? ' · velocidade registrada' : ' · derivado de distância e tempo' : ''}` : `0:00 a ${formatChartTime(end)}`}</output>
     </>}
   </section>
+}
+
+export function CyclingCharts({ series }: { series: ActivitySeries }) {
+  const speed = useMemo(() => series.pace.map(point => ({ ...point, value: 3600 / point.value })), [series])
+  return <div className="activity-chart-grid">
+    <ActivityChart points={speed} cycling end={series.end} />
+    <ActivityChart points={series.heartRate} end={series.end} />
+  </div>
 }
 
 export function ActivityCharts({ series, totalMeters }: { series: ActivitySeries; totalMeters: number | null }) {

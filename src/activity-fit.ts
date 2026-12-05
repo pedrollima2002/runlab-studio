@@ -22,6 +22,10 @@ type FitSession = NonNullable<ParsedFit['sessions']>[number] & {
   total_elapsed_time?: number
   total_timer_time?: number
   total_moving_time?: number
+  avg_cadence?: number
+  avg_power?: number
+  max_speed?: number
+  enhanced_max_speed?: number
   avg_heart_rate?: number
   max_heart_rate?: number
   total_ascent?: number
@@ -178,6 +182,7 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
     format: 'fit',
     fileName,
     sport: session?.sport ?? null,
+    cycling: { cadence: session?.avg_cadence, power: session?.avg_power, maximumSpeed: session?.enhanced_max_speed ?? session?.max_speed },
     startedAt: session?.start_time ?? null,
     distance: { value: session?.total_distance, source: 'fit-session' },
     elapsed: { value: session?.total_elapsed_time, source: 'fit-session' },

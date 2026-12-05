@@ -157,7 +157,18 @@ export function normalizeActivity(candidate: ActivityCandidate): NormalizedActiv
     ? missingMetric()
     : { value: pace, status: distance.status, source: 'calculated' as const, note: paceTimeBasis === 'timer' ? 'Calculado com o tempo de cronômetro.' : 'Calculado com o tempo decorrido.' }
 
+  const maximumRecordedSpeed = samples.reduce((maximum, sample) => {
+    const speed = sample.speedMetersPerSecond
+    return speed !== undefined && speed > maximum && speed <= 40 ? speed : maximum
+  }, 0)
+  const maximum = candidate.cycling?.maximumSpeed
+  const reliableMaximum = finitePositive(maximum) && maximum <= 40 ? maximum : maximumRecordedSpeed
   return {
+    cycling: {
+      maximumSpeedKmh: reliableMaximum > 0 ? reliableMaximum * 3.6 : null,
+      cadence: finiteNonNegative(candidate.cycling?.cadence) && candidate.cycling.cadence <= 250 ? candidate.cycling.cadence : null,
+      power: finiteNonNegative(candidate.cycling?.power) && candidate.cycling.power <= 3000 ? candidate.cycling.power : null,
+    },
     id: makeId(candidate.format, startedAt, candidate.fileName),
     source: {
       format: candidate.format,

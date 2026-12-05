@@ -1,3 +1,5 @@
+import { importedSport } from './sports.ts'
+import { defaultCharacter } from './character.ts'
 import type { NormalizedActivity } from './activity-types.ts'
 import type { ActivityData, EditorState, ImportedActivityReference } from './studio-config.ts'
 import type { ExportableIntervals } from './activity-intervals.ts'
@@ -27,7 +29,7 @@ function formatDuration(seconds: number): string {
 function suggestedTitle(sport: string | null): string {
   if (sport?.toLowerCase() === 'running') return 'Corrida importada'
   if (sport?.toLowerCase() === 'walking') return 'Caminhada importada'
-  if (sport?.toLowerCase() === 'biking') return 'Pedal importado'
+  if (importedSport(sport) === 'cycling') return 'Pedal importado'
   return 'Atividade importada'
 }
 
@@ -60,6 +62,7 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
   } : transferMetrics(activity)
   if (!metrics) throw new Error('A atividade precisa ter distância, duração e pace válidos para criar uma figurinha.')
 
+  const cycling = !intervals && importedSport(activity.sport) === 'cycling'
   const average = intervals ? intervals.heartRate : activity.metrics.averageHeartRateBpm.value
   const maximum = intervals ? intervals.maximumHeartRate : activity.metrics.maximumHeartRateBpm.value
   const averageHeartRateBpm = positive(average) ? average : null
@@ -99,19 +102,27 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
 
   return {
     activity: original,
+    ...(cycling ? { sport: 'cycling' as const, cycling: activity.cycling } : {}),
+    ...(!intervals ? { importedTimes: {
+      elapsedSeconds: activity.metrics.elapsedSeconds.value,
+      timerSeconds: activity.metrics.timerSeconds.value,
+      movingSeconds: activity.metrics.movingSeconds.value,
+    } } : {}),
     appearance: {
       ...base.appearance,
+      ...(cycling && base.appearance.preset === 'intervals' ? { preset: undefined } : {}),
       visibility: {
         ...base.appearance.visibility,
         distance: true,
         duration: true,
         pace: true,
+        ...(cycling ? { speed: true } : {}),
         heartRate: averageHeartRateBpm !== null,
         elevation: ascentMeters !== null,
       },
     },
     routeAppearance: { ...base.routeAppearance },
-    ...(base.character ? { character: { ...base.character } } : {}),
+    ...(cycling ? { character: { ...(base.character ?? defaultCharacter), kind: 'bike' as const } } : base.character ? { character: { ...base.character } } : {}),
     ...(base.photoPreferences ? { photoPreferences: { ...base.photoPreferences } } : {}),
     ...(base.preferredFormat ? { preferredFormat: base.preferredFormat } : {}),
     provenance: { kind: 'imported', edited: false, reference },

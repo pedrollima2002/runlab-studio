@@ -11,7 +11,10 @@ export type StickerMetric = {
   unit: string
 }
 
+import type { Muscle } from './sports.ts'
+
 export type StickerData = {
+  muscleGroups?: Muscle[]
   shots?: Shot[]
   shotPage?: number
   character?: Character | null

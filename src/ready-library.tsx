@@ -1,7 +1,7 @@
 import { Sticker } from './preview.tsx'
 import { readyAppearance, readyModels, type ReadyModel } from './ready-models.ts'
 import type { StickerData } from './sticker-data.ts'
-import type { Appearance, MetricKey } from './studio-config.ts'
+import { metricIsVisible, type Appearance, type MetricKey } from './studio-config.ts'
 
 export function ReadyLibrary({ appearance, data, available, routeAvailable, intervalsAvailable, onApply, onReset }: {
   appearance: Appearance
@@ -22,9 +22,9 @@ export function ReadyLibrary({ appearance, data, available, routeAvailable, inte
         <h3>{model.name}</h3>
         <Sticker animate={false} template={style.template} format={model.format}
           appearance={{ ...style, mode: model.format === 'transparent' ? 'transparent' : 'full' }}
-          data={{ ...data, character: null, metrics: data.metrics.filter(metric => style.visibility[metric.key]),
+          data={{ ...data, character: null, metrics: data.metrics.filter(metric => metricIsVisible(style, metric.key)),
             route: key === 'route' && data.route ? { ...data.route, appearance: { ...data.route.appearance, visible: true } } : data.route }} />
-        <p className="field-help">{unavailable || model.description}</p>
+        <p className="field-help">{unavailable || (data.muscleGroups ? 'Exercícios, séries e grupos musculares' : key === 'performance' && available.includes('speed') ? 'Velocidade em destaque' : model.description)}</p>
         <button type="button" className="button" disabled={Boolean(unavailable)} aria-pressed={appearance.preset === key} onClick={() => onApply(key)}>
           Aplicar {model.name}
         </button>
