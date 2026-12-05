@@ -33,6 +33,8 @@ export type ActivitySample = {
   heartRateBpm?: number
   altitudeMeters?: number
   speedMetersPerSecond?: number
+  cadenceRpm?: number
+  powerWatts?: number
   position?: ActivityPosition
 }
 
@@ -54,6 +56,7 @@ export type NormalizedActivity = {
     fileName: string
     availableFields: string[]
   }
+  cycling?: { cadence: number | null; maximumSpeedKmh: number | null; power: number | null }
   sport: string | null
   startedAt: string | null
   metrics: {
@@ -82,6 +85,7 @@ export type CandidateMetric = {
 export type ActivityCandidate = {
   format: ActivitySourceFormat
   fileName: string
+  cycling?: { cadence?: number | null; maximumSpeed?: number | null; power?: number | null }
   sport?: string | null
   startedAt?: Date | string | null
   distance?: CandidateMetric
@@ -98,6 +102,8 @@ export type ActivityCandidate = {
     heartRateBpm?: number | null
     altitudeMeters?: number | null
     speedMetersPerSecond?: number | null
+    cadenceRpm?: number | null
+    powerWatts?: number | null
     position?: ActivityPosition | null
     segmentId?: string
   }>

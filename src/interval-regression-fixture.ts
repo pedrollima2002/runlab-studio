@@ -6,7 +6,7 @@ export const stimulusWindows = Array.from({ length: 10 }, (_, i) => {
   return { start, end: start + 94 + (i % 3) * 6 }
 })
 
-export function distanceFreeFitFixture(uncoveredSecond?: number) {
+export function distanceFreeFitFixture(uncoveredSecond?: number, sport?: 'running' | 'cycling') {
   const encoder = new FitEncoder()
   const epoch = FitEncoder.toFitTimestamp(new Date('2026-01-01T00:00:00Z'))
   const u32 = (number: number, value: number) => ({ number, value, size: 4, baseType: FitBaseType.Uint32 })
@@ -24,6 +24,8 @@ export function distanceFreeFitFixture(uncoveredSecond?: number) {
     ])
   }
   encoder.writeMessage(19, [u32(253, epoch + 3025), u32(2, epoch), u32(8, 3025000), u32(9, 823900)])
-  encoder.writeMessage(18, [u32(253, epoch + 3025), u32(2, epoch), u32(7, 3025000), u32(8, 3025000), u32(9, 823900)])
+  encoder.writeMessage(18, [u32(253, epoch + 3025), u32(2, epoch), u32(7, 3025000), u32(8, 3025000), u32(9, 823900),
+    ...(sport ? [{ number: 5, value: sport === 'running' ? 1 : 2, size: 1, baseType: FitBaseType.Enum }] : []),
+  ])
   return Uint8Array.from(encoder.close())
 }

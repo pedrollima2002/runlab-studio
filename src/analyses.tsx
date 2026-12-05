@@ -1,16 +1,23 @@
+import { useAccount } from './account.tsx'
+import { activityForHistory } from './activity-history-data.ts'
+import { SaveActivity } from './history.tsx'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Activity, AlertTriangle, CheckCircle2, FileCheck2, FileUp, HeartPulse, LoaderCircle, LockKeyhole, RotateCcw, Route, Sparkles, Timer, Trash2 } from 'lucide-react'
 import { ActivityImportError, importActivityFile, MAX_ACTIVITY_FILE_BYTES } from './activity-import.ts'
 import { adaptActivityToStudio, canTransferActivityToStudio } from './activity-to-studio.ts'
 import type { ActivityMetric, NormalizedActivity } from './activity-types.ts'
-import { createDefaultEditorState, DRAFT_STORAGE_KEY, isMeaningfullyEdited } from './studio-config.ts'
-import { markImportedSession, useStudioSession } from './studio-session.tsx'
-import { extractActivityRoute } from './route-geometry.ts'
+import { createDefaultEditorState, createEmptyEditorState, DRAFT_STORAGE_KEY, isMeaningfullyEdited } from './studio-config.ts'
+import { clearImportedSessionMark, markImportedSession, useStudioSession } from './studio-session.tsx'
+import { createRouteDrawing, extractActivityRoute } from './route-geometry.ts'
 import { buildActivitySeries } from './activity-series.ts'
-import { ActivityCharts } from './activity-charts.tsx'
+import { ActivityCharts, CyclingCharts } from './activity-charts.tsx'
 import { IntervalPanel } from './interval-panel.tsx'
 import type { ExportableIntervals } from './activity-intervals.ts'
+
+import { averageSpeedKmh, importedSport, sportNames, type EnduranceSport, type Sport } from './sports.ts'
+import { defaultCharacter } from './character.ts'
+import { SportSelector } from './sport-selector.tsx'
 
 type ImportState =
   | { status: 'idle'; message: string }
@@ -55,10 +62,8 @@ function formatDate(value: string | null): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 }
 
-function formatSport(value: string | null): string {
-  if (!value) return 'Não informada'
-  const sports: Record<string, string> = { running: 'Corrida', biking: 'Ciclismo', walking: 'Caminhada' }
-  return sports[value.toLowerCase()] ?? value
+function formatCycling(value: number | null | undefined, unit = 'km/h'): string {
+  return value == null ? 'Não disponível' : `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${unit}`
 }
 
 function metricValue(metric: ActivityMetric, formatter: (value: number | null) => string): string {
@@ -97,31 +102,46 @@ function EmptyImporter({ inputRef, state, onFile }: {
   </section>
 }
 
-function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity: NormalizedActivity; onClear: () => void; onReplace: () => void; onCreate: (totals?: ExportableIntervals) => void }) {
-  const series = useMemo(() => buildActivitySeries(activity), [activity])
+function ActivitySummary({ activity, sport, onChoose, onClear, onReplace, onCreate }: { activity: NormalizedActivity; sport: EnduranceSport | null; onChoose: (sport: EnduranceSport) => void; onClear: () => void; onReplace: () => void; onCreate: (totals?: ExportableIntervals) => void }) {
+  const { user } = useAccount()
+  const cycling = sport === 'cycling'
+  const series = useMemo(() => buildActivitySeries(activity, cycling), [activity, cycling])
+  const route = useMemo(() => {
+    if (!cycling) return null
+    const imported = extractActivityRoute(activity)
+    return imported ? createRouteDrawing(imported) : null
+  }, [activity, cycling])
   const metrics = activity.metrics
-  const transferable = canTransferActivityToStudio(activity)
+  const transferable = sport !== null && canTransferActivityToStudio(activity)
   const durationMetric = metrics.timerSeconds.value !== null ? metrics.timerSeconds : metrics.elapsedSeconds
   const durationLabel = metrics.timerSeconds.value !== null ? 'Tempo de cronômetro' : 'Tempo decorrido'
   return <div className="activity-results">
     <section className="panel activity-result-heading">
       <div><span className="eyebrow"><CheckCircle2 size={17} aria-hidden="true" /> Importação concluída</span><h2>{activity.source.fileName}</h2><p>Dados processados localmente. Nenhuma coordenada ou informação da atividade foi enviada.</p></div>
       <div className="activity-result-actions">
-        <button className="button primary activity-create-sticker" disabled={!transferable} onClick={() => onCreate()} type="button"><Sparkles size={16} aria-hidden="true" />Criar figurinha desta corrida</button>
+        <button className="button primary activity-create-sticker" disabled={!transferable} onClick={() => onCreate()} type="button"><Sparkles size={16} aria-hidden="true" />{cycling ? 'Criar figurinha deste pedal' : 'Criar figurinha desta corrida'}</button>
         <button className="button primary" onClick={onReplace} type="button"><RotateCcw size={16} aria-hidden="true" />Importar outra</button>
         <button className="button danger-button" onClick={onClear} type="button"><Trash2 size={16} aria-hidden="true" />Limpar atividade</button>
       </div>
-      {!transferable && <p className="activity-transfer-help">A figurinha exige distância, duração e pace válidos nesta atividade.</p>}
+      {!sport && <label className="field">Modalidade do arquivo{activity.sport ? ` (${activity.sport})` : ''}
+        <select value="" onChange={event => onChoose(event.target.value as EnduranceSport)}>
+          <option value="" disabled>Escolher modalidade</option><option value="running">Corrida</option><option value="cycling">Ciclismo</option>
+        </select>
+        <span className="field-help">O arquivo não identifica corrida ou ciclismo com clareza. Para musculação, cadastre os exercícios manualmente.</span>
+      </label>}
+      {sport && !transferable && <p className="activity-transfer-help">A figurinha exige distância e duração válidas nesta atividade.</p>}
+      {user && transferable && <SaveActivity activity={activityForHistory(adaptActivityToStudio({ ...activity, sport }, createDefaultEditorState()))} />}
     </section>
 
     <section className="panel content-panel" aria-labelledby="activity-summary-title">
       <div className="section-heading"><div><span className="eyebrow">Resumo da atividade</span><h2 id="activity-summary-title">Métricas principais</h2></div><Activity aria-hidden="true" /></div>
       <div className="activity-metric-grid">
         <MetricCard label="Data e horário" value={formatDate(activity.startedAt)} />
-        <MetricCard label="Modalidade" value={formatSport(activity.sport)} />
+        <MetricCard label="Modalidade" value={sport ? sportNames[sport] : 'Aguardando seleção'} />
         <MetricCard label="Distância" value={metricValue(metrics.distanceMeters, formatDistance)} warning={metrics.distanceMeters.status === 'inconsistent'} />
         <MetricCard label={durationLabel} value={metricValue(durationMetric, formatActivityDuration)} detail={durationMetric.note} />
-        <MetricCard label={`Pace médio${activity.paceTimeBasis === 'timer' ? ' · cronômetro' : activity.paceTimeBasis === 'elapsed' ? ' · decorrido' : ''}`} value={metricValue(metrics.paceSecondsPerKilometer, formatImportedPace)} detail={metrics.paceSecondsPerKilometer.note} warning={metrics.paceSecondsPerKilometer.status === 'inconsistent'} />
+        {cycling && <MetricCard label={`Velocidade média · ${durationLabel.toLowerCase()}`} value={formatCycling(averageSpeedKmh(metrics.distanceMeters.value, durationMetric.value))} warning={metrics.distanceMeters.status === 'inconsistent'} />}
+        {sport === 'running' && <MetricCard label={`Pace médio${activity.paceTimeBasis === 'timer' ? ' · cronômetro' : activity.paceTimeBasis === 'elapsed' ? ' · decorrido' : ''}`} value={metricValue(metrics.paceSecondsPerKilometer, formatImportedPace)} detail={metrics.paceSecondsPerKilometer.note} warning={metrics.paceSecondsPerKilometer.status === 'inconsistent'} />}
       </div>
     </section>
 
@@ -135,11 +155,25 @@ function ActivitySummary({ activity, onClear, onReplace, onCreate }: { activity:
         <MetricCard label="Tempo em movimento" value={metricValue(metrics.movingSeconds, formatActivityDuration)} detail={metrics.movingSeconds.value === null ? 'Não é estimado nem copiado do cronômetro sem uma métrica independente.' : 'Métrica explicitamente informada pelo arquivo.'} />
         <MetricCard label="Subida acumulada" value={metricValue(metrics.ascentMeters, formatElevation)} detail={elevationDetail(metrics.ascentMeters, activity)} />
         <MetricCard label="Descida acumulada" value={metricValue(metrics.descentMeters, formatElevation)} detail={elevationDetail(metrics.descentMeters, activity)} />
+        {cycling && <>
+          <MetricCard label="Velocidade máxima registrada" value={formatCycling(activity.cycling?.maximumSpeedKmh)} />
+          <MetricCard label="Cadência média" value={formatCycling(activity.cycling?.cadence, 'rpm')} />
+          <MetricCard label="Potência média" value={formatCycling(activity.cycling?.power, 'W')} />
+        </>}
       </div>
     </section>
 
-    <ActivityCharts series={series} totalMeters={metrics.distanceMeters.value} />
-    <IntervalPanel activity={activity} series={series} onCreate={onCreate} />
+    {sport === 'running' && <>
+      <ActivityCharts series={series} totalMeters={metrics.distanceMeters.value} />
+      <IntervalPanel activity={activity} series={series} onCreate={onCreate} />
+    </>}
+    {cycling && <>
+      <CyclingCharts series={series} />
+      <section className="panel content-panel"><h2>Trajeto GPS</h2>{route?.paths.length
+        ? <svg className="activity-route-chart" viewBox="0 0 250 180" role="img" aria-label="Percurso registrado no arquivo">
+          {route.paths.map((path, index) => <path key={index} d={path} fill="none" stroke="currentColor" strokeWidth="2" />)}
+        </svg> : <p>Trajeto não disponível.</p>}</section>
+    </>}
 
     <section className="panel content-panel" aria-labelledby="activity-origin-title">
       <div className="section-heading"><div><span className="eyebrow">Origem e qualidade</span><h2 id="activity-origin-title">Informações do arquivo</h2></div><FileCheck2 aria-hidden="true" /></div>
@@ -166,13 +200,19 @@ export function Analyses() {
   const studioSession = useStudioSession()
   const [state, setState] = useState<ImportState>({ status: 'idle', message: 'O arquivo permanece somente na memória desta aba.' })
 
+  const [sport, setSport] = useState<Sport>('running')
+  const [override, setOverride] = useState<EnduranceSport | null>(null)
+  const activeSport = state.status === 'success' ? override ?? importedSport(state.activity.sport) : null
+
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    setOverride(null)
     setState({ status: 'processing', message: `Processando ${file.name} localmente…` })
     try {
       const activity = await importActivityFile(file)
+      setSport(current => importedSport(activity.sport) ?? current)
       setState({ status: 'success', message: 'Atividade importada.', activity })
     } catch (error) {
       const message = error instanceof ActivityImportError || error instanceof Error ? error.message : 'Não foi possível importar este arquivo.'
@@ -185,7 +225,7 @@ export function Analyses() {
   }
 
   function createSticker(activity: NormalizedActivity, intervals?: ExportableIntervals) {
-    if (!intervals && !canTransferActivityToStudio(activity)) return
+    if (!activeSport || (!intervals && !canTransferActivityToStudio(activity))) return
     let hasStoredDraft = false
     try {
       hasStoredDraft = window.localStorage.getItem(DRAFT_STORAGE_KEY) !== null
@@ -193,25 +233,44 @@ export function Analyses() {
       // A ausência de acesso ao armazenamento não impede o fluxo temporário.
     }
     const hasCurrentEdition = studioSession.editorState !== null && isMeaningfullyEdited(studioSession.editorState)
-    if ((hasStoredDraft || hasCurrentEdition) && !window.confirm('Já existe uma edição ou rascunho no Estúdio. Utilizar a corrida importada e substituir os dados atuais? O rascunho salvo não será excluído.')) return
+    if ((hasStoredDraft || hasCurrentEdition) && !window.confirm('Já existe uma edição ou rascunho no Estúdio. Utilizar a atividade importada e substituir os dados atuais? O rascunho salvo não será excluído.')) return
 
     const base = studioSession.editorState ?? createDefaultEditorState()
-    studioSession.setEditorState(adaptActivityToStudio(activity, base, intervals))
+    studioSession.setEditorState(adaptActivityToStudio({ ...activity, sport: activeSport }, base, intervals))
     studioSession.setRoute(intervals ? null : extractActivityRoute(activity))
     markImportedSession()
+    navigate('/estudio')
+  }
+
+  function newSportEdition() {
+    const existing = studioSession.editorState
+    if (existing && isMeaningfullyEdited(existing) && !window.confirm('Iniciar outra atividade no Estúdio? Um rascunho salvo será mantido.')) return
+    studioSession.setEditorState({ ...createEmptyEditorState(), sport,
+      character: { ...defaultCharacter, kind: sport === 'strength' ? 'lift' : 'bike', y: sport === 'strength' ? .46 : defaultCharacter.y },
+    })
+    studioSession.setRoute(null)
+    clearImportedSessionMark()
     navigate('/estudio')
   }
 
   return <>
     <div className="page-heading analysis-page-heading">
       <span className="eyebrow"><Route size={17} aria-hidden="true" /> Análises RUNLAB</span>
-      <h1>Análise de Corridas</h1>
-      <p>Importe FIT ou TCX para conferir métricas, gráficos e parciais da corrida.</p>
+      <h1>{sport === 'running' ? 'Análise de Corridas' : sport === 'cycling' ? 'Análise de Ciclismo' : 'Treinos de Musculação'}</h1>
+      <SportSelector sport={sport} onChange={next => {
+        if (next === sport || state.status === 'processing') return
+        if (state.status === 'success' && !window.confirm('Trocar de modalidade e fechar a atividade importada?')) return
+        if (state.status === 'success') clearActivity()
+        setSport(next)
+      }} />
+      {sport === 'strength' ? <p>Cadastre exercícios, séries e cargas no Estúdio.</p> : <p>Importe FIT ou TCX para conferir métricas e gráficos da atividade.</p>}
+      {sport !== 'running' && <button className="button" type="button" onClick={newSportEdition}>{sport === 'cycling' ? 'Registrar pedal manualmente' : 'Registrar treino de musculação'}</button>}
+      {sport === 'running' && <Link className="button" to="/estudio">Abrir Estúdio</Link>}
     </div>
-    <section className="analysis-privacy panel"><LockKeyhole aria-hidden="true" /><div><h2>Privado por padrão, sem cadastro</h2><p>O arquivo é processado neste navegador, não é enviado para APIs e não é salvo em servidor. Rotas GPS podem revelar locais sensíveis; mapas não são exibidos nesta etapa.</p></div><Timer aria-hidden="true" /></section>
+    <section className="analysis-privacy panel"><LockKeyhole aria-hidden="true" /><div><h2>Privado por padrão, sem cadastro</h2><p>O arquivo é processado neste navegador, não é enviado para APIs e não é salvo em servidor. Rotas GPS podem revelar locais sensíveis.</p></div><Timer aria-hidden="true" /></section>
     {state.status === 'success'
-      ? <ActivitySummary activity={state.activity} onClear={clearActivity} onCreate={totals => createSticker(state.activity, totals)} onReplace={() => inputRef.current?.click()} />
-      : <EmptyImporter inputRef={inputRef} state={state} onFile={handleFile} />}
+      ? <ActivitySummary activity={state.activity} sport={activeSport} onChoose={chosen => { setOverride(chosen); setSport(chosen) }} onClear={clearActivity} onCreate={totals => createSticker(state.activity, totals)} onReplace={() => inputRef.current?.click()} />
+      : sport !== 'strength' && <EmptyImporter inputRef={inputRef} state={state} onFile={handleFile} />}
     {state.status === 'success' && <input ref={inputRef} accept=".fit,.tcx,application/vnd.ant.fit,application/xml,text/xml" aria-label="Escolher outra atividade" className="sr-only" onChange={handleFile} type="file" />}
   </>
 }

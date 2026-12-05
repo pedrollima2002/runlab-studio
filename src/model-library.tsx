@@ -13,6 +13,12 @@ const sample: StickerData = { title: 'Prévia do modelo', metrics: [
   { key: 'elevation', label: 'Elevação', value: '32', unit: 'm' },
 ] }
 
+export function ModelPreview({ model }: { model: SavedModel }) {
+  return <Sticker animate={false} template={model.style.appearance.template} format={model.style.format}
+          appearance={{ ...model.style.appearance, mode: model.style.format === 'transparent' ? 'transparent' : 'full' }}
+          data={{ ...sample, character: model.style.character, metrics: sample.metrics.filter(metric => model.style.appearance.visibility[metric.key]) }} />
+}
+
 function initialLibrary() {
   try { return { models: readModels(window.localStorage), blocked: false } }
   catch { return { models: [], blocked: true } }
@@ -61,9 +67,7 @@ export function ModelLibrary({ state, format, disabled, onApply }: {
       {full && <p className="field-help">Limite de {MODEL_LIMIT} modelos atingido.</p>}
       {library.models.length > 0 && <ul className="model-grid">{library.models.map(model => <li className="model-card" key={model.id}>
         <h3>{model.name}</h3>
-        <Sticker animate={false} template={model.style.appearance.template} format={model.style.format}
-          appearance={{ ...model.style.appearance, mode: model.style.format === 'transparent' ? 'transparent' : 'full' }}
-          data={{ ...sample, character: model.style.character, metrics: sample.metrics.filter(metric => model.style.appearance.visibility[metric.key]) }} />
+        <ModelPreview model={model} />
         <button type="button" className="button primary" disabled={disabled} onClick={() => { onApply(model); setMessage(`Modelo “${model.name}” aplicado.`) }}>Aplicar</button>
         <div className="model-actions">
           <button type="button" className="button" disabled={disabled} onClick={() => { setRenaming(model.id); setName(model.name) }}>Renomear</button>

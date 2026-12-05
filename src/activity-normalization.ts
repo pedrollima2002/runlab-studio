@@ -17,6 +17,10 @@ function finiteNonNegative(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 
+function optionalMeasurement(value: unknown, maximum: number): value is number {
+  return finiteNonNegative(value) && value <= maximum
+}
+
 function validHeartRate(value: unknown): value is number {
   return finitePositive(value) && value <= 250
 }
@@ -72,6 +76,8 @@ function normalizeSamples(candidate: ActivityCandidate, warnings: string[]): Act
       ...(validHeartRate(sample.heartRateBpm) ? { heartRateBpm: sample.heartRateBpm } : {}),
       ...(typeof sample.altitudeMeters === 'number' && Number.isFinite(sample.altitudeMeters) ? { altitudeMeters: sample.altitudeMeters } : {}),
       ...(finiteNonNegative(sample.speedMetersPerSecond) ? { speedMetersPerSecond: sample.speedMetersPerSecond } : {}),
+      ...(optionalMeasurement(sample.cadenceRpm, 250) ? { cadenceRpm: sample.cadenceRpm } : {}),
+      ...(optionalMeasurement(sample.powerWatts, 3000) ? { powerWatts: sample.powerWatts } : {}),
       ...(validPosition ? { position: validPosition } : {}),
       ...(sample.segmentId ? { segmentId: sample.segmentId } : {}),
       originalIndex,
@@ -157,7 +163,22 @@ export function normalizeActivity(candidate: ActivityCandidate): NormalizedActiv
     ? missingMetric()
     : { value: pace, status: distance.status, source: 'calculated' as const, note: paceTimeBasis === 'timer' ? 'Calculado com o tempo de cronômetro.' : 'Calculado com o tempo decorrido.' }
 
+  const maximumRecordedSpeed = samples.reduce((maximum, sample) => {
+    const speed = sample.speedMetersPerSecond
+    return speed !== undefined && speed > maximum && speed <= 40 ? speed : maximum
+  }, 0)
+  const maximum = candidate.cycling?.maximumSpeed
+  const reliableMaximum = finitePositive(maximum) && maximum <= 40 ? maximum : maximumRecordedSpeed
+  const cadenceSummary = candidate.cycling?.cadence
+  const powerSummary = candidate.cycling?.power
+  const cadence = optionalMeasurement(cadenceSummary, 250) ? cadenceSummary : average(samples.flatMap(sample => sample.cadenceRpm === undefined ? [] : [sample.cadenceRpm]))
+  const power = optionalMeasurement(powerSummary, 3000) ? powerSummary : average(samples.flatMap(sample => sample.powerWatts === undefined ? [] : [sample.powerWatts]))
   return {
+    cycling: {
+      maximumSpeedKmh: reliableMaximum > 0 ? reliableMaximum * 3.6 : null,
+      cadence,
+      power,
+    },
     id: makeId(candidate.format, startedAt, candidate.fileName),
     source: {
       format: candidate.format,

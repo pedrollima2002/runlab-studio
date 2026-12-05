@@ -1,5 +1,20 @@
 # Progresso do RUNLAB
 
+## Etapa 6A — Multiesportes
+
+Base `2950529` conferida na `main`: 172 testes, lint, TypeScript e build passaram. Após a 6A, passaram 175 testes, lint, TypeScript e build. As fixtures confirmaram identificação FIT/TCX de ciclismo, ausência de modalidade, cadência e potência opcionais, e cálculo de velocidade com a base de tempo declarada. A musculação tem séries editáveis, grupos associados ao cadastro e volume separado por exercício e unidade. Os dois esportes usam o SVG e o exportador já existentes.
+
+O Chromium em 360, 390, 768 e 1280 px confirmou entrada de 30 km em 1 h, importação FIT/TCX, GPS, escolha de esporte em arquivo ambíguo, treino de musculação com exercício de catálogo e personalizado, mapa e PNG. A gravação de musculação em 390 px gerou MP4 Story H.264 1080 × 1920. Testes físicos em Android/iOS seguem para validação da prévia.
+
+## Etapa 6B — Conta opcional e histórico
+
+A conta usa Supabase Auth com PKCE. A gravação explícita envia métricas normalizadas para o histórico e preferências visuais para a biblioteca em nuvem. O perfil e os dois acervos têm políticas RLS por proprietário. Os testes no PostgreSQL 16 confirmaram leitura e exclusão próprias, bloqueio de leitura/edição/exclusão de outra conta, bloqueio anônimo, rejeição de GPS no histórico, de dados esportivos em modelos e de edições a partir de revisão obsoleta. A exclusão de conta removeu os registros associados por cascata. O CI executa esses testes de banco separadamente.
+
+O navegador foi testado em 360, 390, 768 e 1280 px com GoTrue, PostgREST, PostgreSQL e caixa de e-mail locais. Foram exercitados cadastro por e-mail, confirmação, recuperação de senha, login em outro contexto, perfil, logout, histórico das três modalidades, filtro e exclusão, evolução de ciclismo, sincronização de modelos, cópia local opt-in, operações sobre modelos e preservação da edição durante falha de conexão. O backend recusou acesso anônimo após sair. Um build de teste rejeitou uma chave de servidor simulada. Não houve uso de credenciais hospedadas.
+
+Passaram 180 testes automatizados, lint, TypeScript e build. As regressões no Chromium cobriram FIT/TCX de corrida, tiros e Wheel Picker, gráfico, arraste/pinça dos personagens, modelos locais e PNG/MP4. A prévia hospedada depende da configuração do Supabase descrita no README para testar as funções de conta. Validação em Android e iOS físicos permanece pendente.
+
+
 ## Etapa 5C — Prompt 13
 
 A linha de base `d9814f8` incluía o Prompt 12 e passou com 166 testes, lint, tipos e build. A biblioteca foi implementada primeiro, com seis layouts e as configurações visuais do editor. A opção Percurso GPS usa somente GPS importado. A opção Intervalados exige uma seleção com métricas por tiro. Rascunhos antigos sem essa lista continuam recuperáveis, e o gráfico exige selecionar os tiros novamente nesses casos.

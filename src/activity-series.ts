@@ -40,28 +40,29 @@ export type MeasuredRange = TimeRange & {
   heartCoverageSeconds: number
 }
 
-function trustworthySpeed(speed: number | undefined): speed is number {
-  return speed !== undefined && Number.isFinite(speed) && speed >= 0 && speed <= MAX_SPEED
+function trustworthySpeed(speed: number | undefined, limit: number): speed is number {
+  return speed !== undefined && Number.isFinite(speed) && speed >= 0 && speed <= limit
 }
 
-function estimateDistance(previous: ActivitySample, next: ActivitySample, duration: number, paused: boolean) {
+function estimateDistance(previous: ActivitySample, next: ActivitySample, duration: number, paused: boolean, limit: number) {
   if (duration > MAX_ESTIMATE_GAP || paused || previous.segmentId !== next.segmentId) return undefined
   const a = previous.position
   const b = next.position
   const before = previous.speedMetersPerSecond
   const after = next.speedMetersPerSecond
-  const integrated = trustworthySpeed(before) && trustworthySpeed(after) ? (before + after) / 2 * duration : undefined
+  const integrated = trustworthySpeed(before, limit) && trustworthySpeed(after, limit) ? (before + after) / 2 * duration : undefined
   if (a && b) {
     const meters = haversineMeters(a, b)
     // A moving speed and identical positions signal stale GPS. Zero latitude or longitude is valid.
     const stale = meters === 0 && integrated !== undefined && integrated > duration
-    if (Number.isFinite(meters) && meters <= duration * MAX_SPEED && !stale) return { meters, source: 'gps' as const }
+    if (Number.isFinite(meters) && meters <= duration * limit && !stale) return { meters, source: 'gps' as const }
   }
   if (integrated !== undefined) return { meters: integrated, source: 'speed' as const }
   return undefined
 }
 
-export function buildActivitySeries(activity: NormalizedActivity): ActivitySeries {
+export function buildActivitySeries(activity: NormalizedActivity, cycling = false): ActivitySeries {
+  const limit = cycling ? 40 : MAX_SPEED
   const samples = activity.samples
   const first = Date.parse(samples[0]?.timestamp ?? '')
   const started = Date.parse(activity.startedAt ?? '')
@@ -97,13 +98,13 @@ export function buildActivitySeries(activity: NormalizedActivity): ActivitySerie
     const from = previous.distanceMeters
     const to = next.distanceMeters
     const derived = from !== undefined && to !== undefined ? (to - from) / duration : undefined
-    const validDistance = !gap && derived !== undefined && derived >= 0 && derived <= MAX_SPEED
-    const estimate = gap || validDistance ? undefined : estimateDistance(previous, next, duration, paused)
+    const validDistance = !gap && derived !== undefined && derived >= 0 && derived <= limit
+    const estimate = gap || validDistance ? undefined : estimateDistance(previous, next, duration, paused, limit)
     const distance = validDistance ? { from: from!, to: to!, distanceSource: 'record' as const }
       : estimate ? { from: accumulated, to: accumulated + estimate.meters, distanceSource: estimate.source } : {}
     accumulated = distance.to ?? accumulated
     const recorded = next.speedMetersPerSecond
-    const hasRecorded = trustworthySpeed(recorded)
+    const hasRecorded = trustworthySpeed(recorded, limit)
     const speed = !gap && !paused
       ? hasRecorded ? recorded : validDistance ? derived : estimate ? estimate.meters / duration : undefined
       : undefined

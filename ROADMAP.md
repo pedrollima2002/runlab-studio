@@ -84,21 +84,20 @@
 - [x] 5C — Arraste e pinça nos personagens, com posição e escala compartilhadas por prévia, PNG, MP4 e modelos pessoais.
 - [ ] Validar a prévia da 5C em aparelhos Android e iOS e aprovar a publicação.
 
-## Próximos prompts
+## 6. Multiesportes, contas opcionais e histórico
 
-- [ ] Prompt 14 — Multiesportes.
-- [ ] Prompt 15 — Contas opcionais e histórico.
+- [x] 6A — Corrida, ciclismo e musculação no Estúdio, análises de ciclismo e exportações multiesportes.
+- [x] 6B — Conta opcional, perfil, salvamento explícito de atividades, histórico, evolução e modelos sincronizados.
+- [x] Exercitar políticas RLS e fluxo de contas em ambiente local.
+- [ ] Configurar Supabase para Preview na Vercel e validar os fluxos no ambiente hospedado.
+- [ ] Validar em aparelhos Android e iOS e aprovar a integração à `main`.
 
-### Escopo do Prompt 15
+## Etapas posteriores — Strava e IA
 
-- [ ] Adicionar Supabase Auth opcional e salvar atividades com autorização.
-- [ ] Implementar histórico, comparação contextualizada, RLS, logout e exclusão.
-
-## Etapas posteriores — evolução e IA
-
-- [ ] Adicionar API de IA opcional em backend seguro com limites e alternativa em caso de indisponibilidade.
+- [ ] Planejar importação por Strava com consentimento e controles de privacidade.
+- [ ] Adicionar API de IA opcional em backend com limites e alternativa em caso de indisponibilidade.
 - [ ] Validar segurança e implantação.
 
 **Testes** — visitante sem conta, cadastro após editar, bloqueio entre usuários, logout, exclusão, dados incompletos, limites e indisponibilidade da IA e proteção de segredos.  
 **Aceite** — conta opcional segura, histórico confiável e uso independente da IA.  
-**Fora de escopo** — cobrança e integração com Strava.
+**Fora de escopo desta entrega** — cobrança, integração com Strava e IA.

@@ -42,12 +42,12 @@ function position(trackpoint: XmlValue): ActivityPosition | null {
   return latitude !== null && longitude !== null ? { latitude, longitude } : null
 }
 
-function extensionSpeed(value: unknown): number | null {
+function extensionMetric(value: unknown, tag: string): number | null {
   const root = object(value)
   if (!root) return null
   for (const [key, child] of Object.entries(root)) {
-    if (key.toLowerCase() === 'speed') return number(child)
-    const nested = extensionSpeed(child)
+    if (key.toLowerCase() === tag) return number(child)
+    const nested = extensionMetric(child, tag)
     if (nested !== null) return nested
   }
   return null
@@ -92,6 +92,9 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
     seconds: number(lap.TotalTimeSeconds),
     distance: number(lap.DistanceMeters),
     averageHeartRate: nestedNumber(lap, ['AverageHeartRateBpm', 'Value']),
+    cadence: extensionMetric(lap.Extensions, 'avgcadence') ?? number(lap.Cadence),
+    power: extensionMetric(lap.Extensions, 'avgwatts'),
+    maximumSpeed: number(lap.MaximumSpeed),
     maximumHeartRate: nestedNumber(lap, ['MaximumHeartRateBpm', 'Value']),
   }))
   const positiveLapTimes = lapMetrics.flatMap((lap) => lap.seconds !== null && lap.seconds > 0 ? [lap.seconds] : [])
@@ -109,7 +112,9 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
       distanceMeters: number(trackpoint.DistanceMeters),
       heartRateBpm: nestedNumber(trackpoint, ['HeartRateBpm', 'Value']),
       altitudeMeters: number(trackpoint.AltitudeMeters),
-      speedMetersPerSecond: extensionSpeed(trackpoint.Extensions),
+      speedMetersPerSecond: extensionMetric(trackpoint.Extensions, 'speed'),
+      cadenceRpm: number(trackpoint.Cadence),
+      powerWatts: extensionMetric(trackpoint.Extensions, 'watts'),
       position: position(trackpoint),
       segmentId,
     }]
@@ -122,6 +127,8 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
   if (samples.some((sample) => sample.position)) availableFields.push('GPS')
   if (samples.some((sample) => sample.altitudeMeters !== null)) availableFields.push('altitude')
   if (lapsXml.length) availableFields.push('voltas originais')
+  if (lapMetrics.some(lap => lap.cadence !== null) || samples.some(sample => sample.cadenceRpm !== null)) availableFields.push('cadência')
+  if (lapMetrics.some(lap => lap.power !== null) || samples.some(sample => sample.powerWatts !== null)) availableFields.push('potência')
   if (samples.some((sample) => sample.speedMetersPerSecond !== null)) availableFields.push('velocidade')
 
   const ends = new Map<number, string>()
@@ -144,10 +151,21 @@ export function parseTcxActivity(xml: string, fileName: string): NormalizedActiv
     warnings.push('O TCX contém altitude absoluta, mas não um resumo confiável de subida/descida; essas métricas permanecem indisponíveis até uma metodologia validada.')
   }
 
+  function weightedLapMetric(key: 'cadence' | 'power', maximum: number) {
+    const valid = lapMetrics.filter(lap => lap[key] !== null && lap[key]! >= 0 && lap[key]! <= maximum && lap.seconds !== null && lap.seconds > 0)
+    const seconds = valid.reduce((total, lap) => total + lap.seconds!, 0)
+    return valid.length && valid.length === positiveLapTimes.length && seconds
+      ? valid.reduce((total, lap) => total + lap[key]! * lap.seconds!, 0) / seconds : null
+  }
   return normalizeActivity({
     format: 'tcx',
     fileName,
     sport,
+    cycling: {
+      cadence: weightedLapMetric('cadence', 250),
+      power: weightedLapMetric('power', 3000),
+      maximumSpeed: lapMetrics.reduce((maximum, lap) => lap.maximumSpeed !== null && lap.maximumSpeed <= 40 ? Math.max(maximum, lap.maximumSpeed) : maximum, 0),
+    },
     startedAt: text(activity.Id) ?? lapMetrics[0]?.start ?? null,
     distance: { value: positiveLapDistances.length ? positiveLapDistances.reduce((total, value) => total + value, 0) : null, source: 'tcx-laps' },
     timer: { value: positiveLapTimes.length ? positiveLapTimes.reduce((total, value) => total + value, 0) : null, source: 'tcx-laps' },

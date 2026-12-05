@@ -4,11 +4,13 @@ import { isReadyModel, type ReadyModel } from './ready-models.ts'
 import { isShot, isShotStyle, type Shot, type ShotStyle } from './interval-art.ts'
 import type { CharacterPosition } from './character-gesture.ts'
 
+import { isWorkout, type Sport, type Workout } from './sports.ts'
+
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
 export type PreviewMode = 'transparent' | 'full'
 export type StickerLayout = 'centered' | 'left' | 'featured'
-export type MetricKey = 'distance' | 'duration' | 'pace' | 'heartRate' | 'elevation'
+export type MetricKey = 'distance' | 'duration' | 'pace' | 'heartRate' | 'elevation' | 'speed' | 'exercises' | 'sets'
 export type AccentColor = 'orange' | 'sky' | 'green' | 'pink'
 export type TextColor = 'light' | 'warm' | 'dark' | 'espresso'
 
@@ -43,11 +45,17 @@ export type ActivityProvenance =
   | { kind: 'manual' }
   | { kind: 'imported'; edited: boolean; reference: ImportedActivityReference }
 
-export type MetricVisibility = Record<MetricKey, boolean>
+type RunningMetric = Exclude<MetricKey, 'speed' | 'exercises' | 'sets'>
+export type MetricVisibility = Record<RunningMetric, boolean> & Partial<Record<Exclude<MetricKey, RunningMetric>, boolean>>
+
+export function metricIsVisible(appearance: Appearance, key: MetricKey): boolean {
+  return appearance.visibility[key] !== false
+}
 
 export type Appearance = {
   preset?: ReadyModel
   shots?: ShotStyle
+  muscleMap?: boolean
   template: Template
   accentColor: AccentColor
   textColor: TextColor
@@ -68,6 +76,10 @@ export type RouteAppearance = {
 }
 
 export type EditorState = {
+  sport?: Sport
+  workout?: Workout
+  cycling?: { cadence: number | null; power: number | null; maximumSpeedKmh: number | null }
+  importedTimes?: { elapsedSeconds: number | null; timerSeconds: number | null; movingSeconds: number | null }
   character?: Character | null
   photoPreferences?: PhotoAdjustments
   preferredFormat?: 'transparent' | 'story' | 'feed'
@@ -265,6 +277,8 @@ export function isAppearance(value: unknown): value is Appearance {
   const metricKeys: MetricKey[] = ['distance', 'duration', 'pace', 'heartRate', 'elevation']
   return templates.includes(value.template as Template)
     && (value.preset === undefined || isReadyModel(value.preset))
+    && (value.muscleMap === undefined || typeof value.muscleMap === 'boolean')
+    && ['speed', 'exercises', 'sets'].every(key => visibility[key] === undefined || typeof visibility[key] === 'boolean')
     && (value.shots === undefined || isShotStyle(value.shots))
     && Object.hasOwn(accentColors, value.accentColor as PropertyKey)
     && Object.hasOwn(textColors, value.textColor as PropertyKey)
@@ -314,10 +328,16 @@ function isProvenance(value: unknown): value is ActivityProvenance {
 function isEditorState(value: unknown): value is EditorState {
   if (!isRecord(value) || !isActivityData(value.activity) || !isAppearance(value.appearance) || !isRouteAppearance(value.routeAppearance) || !isProvenance(value.provenance)) return false
 
+  if (value.sport !== undefined && value.sport !== 'running' && value.sport !== 'cycling' && value.sport !== 'strength') return false
+  if (value.workout !== undefined && (value.sport !== 'strength' || !isWorkout(value.workout))) return false
+  for (const [details, keys] of [[value.cycling, ['cadence', 'power', 'maximumSpeedKmh']], [value.importedTimes, ['elapsedSeconds', 'timerSeconds', 'movingSeconds']]] as const) {
+    if (details !== undefined && (!isRecord(details) || !keys.every(key => isNullableFiniteNumber(details[key])))) return false
+  }
   if (value.character !== undefined && value.character !== null && !isCharacter(value.character)) return false
   if (value.photoPreferences !== undefined && !isPhotoAdjustments(value.photoPreferences)) return false
   if (value.preferredFormat !== undefined && value.preferredFormat !== 'transparent' && value.preferredFormat !== 'story' && value.preferredFormat !== 'feed') return false
   const { activity, appearance } = value
+  if (value.sport === 'strength' || (value.sport === 'cycling' && metricIsVisible(appearance, 'speed'))) return true
   return appearance.visibility.distance
     || appearance.visibility.duration
     || appearance.visibility.pace
@@ -380,7 +400,7 @@ export function setMetricVisibility(
   availableMetrics: MetricKey[],
 ): { appearance: Appearance; blocked: boolean } {
   if (!visible) {
-    const visibleAvailable = availableMetrics.filter((key) => appearance.visibility[key])
+    const visibleAvailable = availableMetrics.filter((key) => metricIsVisible(appearance, key))
     if (visibleAvailable.length === 1 && visibleAvailable[0] === metric) {
       return { appearance, blocked: true }
     }

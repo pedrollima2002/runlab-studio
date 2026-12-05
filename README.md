@@ -1,8 +1,8 @@
 # RUNLAB Studio
 
-Estúdio de figurinhas para corrida e painel demonstrativo de análise. O acesso de visitante é livre e o Estúdio exporta imagens localmente, sem conta ou envio dos dados a servidores.
+Estúdio de figurinhas e análises para corrida, ciclismo e musculação. A criação, a importação e as exportações funcionam no navegador sem conta. O histórico e os modelos em nuvem usam uma conta opcional.
 
-React, TypeScript, Vite, Tailwind CSS, React Router e Lucide. A leitura FIT usa `fit-file-parser` e a leitura XML usa `fast-xml-parser`. Percursos GPS válidos são projetados e desenhados em SVG local; criações manuais mantêm uma linha explicitamente ilustrativa. O projeto roda sem backend, credenciais ou serviços de imagem, mapa e fontes.
+React, TypeScript, Vite, Tailwind CSS, React Router e Lucide. A leitura FIT usa `fit-file-parser` e a leitura XML usa `fast-xml-parser`. Percursos GPS válidos são projetados e desenhados em SVG local; criações manuais mantêm uma linha explicitamente ilustrativa. O modo visitante roda sem backend, credenciais ou serviços de imagem e mapa. O Supabase é usado para autenticação e armazenamento opcional.
 
 ## Executar
 
@@ -19,11 +19,11 @@ npm run dev
 | Rota | Tela |
 | --- | --- |
 | `/` | Início com amostras e links para os dois módulos |
-| `/estudio` | Editor manual, cálculo de ritmo, três templates e personalização da prévia 9:16 |
-| `/analises` | Importação local de FIT/TCX e resumo de métricas básicas |
-| `/historico` | Estado vazio |
-| `/perfil` | Preferências e zonas cardíacas |
-| `/entrar` | Tela demonstrativa de conta |
+| `/estudio` | Editor multiesportes, modelos e exportações locais |
+| `/analises` | Importação local de FIT/TCX, métricas, gráficos e intervalados de corrida |
+| `/historico` | Atividades privadas, filtros, detalhes e evolução |
+| `/perfil` | Perfil, preferências, saída e exclusão da conta |
+| `/entrar` | Conta opcional por e-mail, login e recuperação de senha |
 | Outras | Página 404 com volta ao Início |
 
 No Estúdio, os mesmos dados alimentam Minimal, Performance e Clean. É possível ajustar título, data, métricas opcionais, cores compatíveis, visibilidade e organização. A troca de aparência ou formato não altera distância, tempo nem o pace calculado.
@@ -70,7 +70,7 @@ Em Story ou Feed, **Baixar MP4 animado** grava no dispositivo um vídeo H.264 se
 
 Em **Modelos personalizados**, dê um nome ao visual atual e salve-o. A biblioteca oferece miniaturas, aplicação, renomeação, duplicação, atualização e exclusão com confirmação. O modelo guarda template, tipografia do template, cores, organização, visibilidade, estilo do trajeto, personagem, preferências de enquadramento da foto e formato de exportação.
 
-Os modelos ficam separados dos rascunhos no armazenamento local deste navegador. Arquivos, fotos, métricas e coordenadas GPS ficam fora do modelo. Ao aplicar um modelo, a edição mantém a corrida atual, o recorte de privacidade e a foto já carregada. Se todas as métricas escolhidas estiverem ausentes, uma métrica disponível é mantida visível. Salvar um modelo não o torna disponível em outro dispositivo, e limpar os dados do navegador pode removê-lo.
+Os modelos ficam separados dos rascunhos no armazenamento local deste navegador. Arquivos, fotos, métricas e coordenadas GPS ficam fora do modelo. Ao aplicar um modelo, a edição mantém a corrida atual, o recorte de privacidade e a foto já carregada. Se todas as métricas escolhidas estiverem ausentes, uma métrica disponível é mantida visível. Para disponibilizar um modelo em outro dispositivo, use **Modelos na conta** e escolha quais estilos deseja sincronizar. Limpar os dados do navegador pode remover os modelos locais.
 
 ### Importação FIT e TCX
 
@@ -158,3 +158,29 @@ Abra o repositório no Codex, envie a próxima tarefa e revise o PR no GitHub. A
 Use `git clone <URL>` na primeira vez ou `git pull` numa cópia existente. Faça commit das mudanças locais antes de sincronizar. Abra a pasta do projeto e rode `npm ci` e `npm run dev`.
 
 Continue a partir de [ROADMAP.md](ROADMAP.md) e [PROGRESSO.md](PROGRESSO.md).
+
+
+## Multiesportes
+
+Selecione a modalidade em **Análises** ou **Estúdio**. A corrida mantém pace, parciais e intervalados. No ciclismo, a velocidade média usa distância em km dividida pela duração em horas. Por exemplo, 30 km em 1 h resultam em 30 km/h. Na importação, o cronômetro tem precedência sobre o tempo decorrido, e tempo em movimento só aparece quando o arquivo o declara. FIT e TCX podem identificar corrida ou ciclismo. Para arquivos ambíguos, escolha a modalidade antes de analisar ou criar a figurinha. Cadência, potência e velocidade máxima só aparecem como valores quando existem registros reconhecidos. O GPS é processado localmente, com recorte de privacidade no Estúdio.
+
+Para musculação, escolha um exercício do catálogo ou crie um próprio. Preencha repetições e, quando fizer sentido, a carga de cada série. O resumo soma séries registradas e calcula o volume de carga apenas para séries com carga informada, por exercício e por unidade. As vistas de frente e costas indicam os grupos atribuídos ao exercício. A ilustração pode ser ocultada na figurinha. Os dois esportes reaproveitam cores, modelos, foto, personagens com gestos e os exportadores PNG e MP4.
+
+## Conta opcional e histórico
+
+No Estúdio ou em Análises, use **Salvar atividade no histórico** para confirmar o envio do resumo. Em musculação, isso inclui os exercícios, séries e observações cadastrados. Arquivos FIT/TCX, fotografias, coordenadas GPS e rascunhos ficam no dispositivo. Atividades idênticas são detectadas por um identificador derivado do resumo. **Meu Histórico** tem pesquisa, filtros por modalidade e período, ordenação, páginas de 12 registros e exclusão com confirmação.
+
+A evolução analisa os 60 registros mais recentes da modalidade. Para comparar pace ou velocidade, usa atividades datadas com a mesma origem e base de tempo e distância dentro de 10% da referência mais recente. Em musculação, compara a maior carga registrada e o total de repetições por sessão, separados por exercício e unidade.
+
+Em **Modelos na conta**, salve a edição visual atual ou escolha quais estilos locais copiar. Os rascunhos e modelos locais são preservados. Conflitos de nome recebem sufixo na cópia e alterações concorrentes exigem revisar a versão atual. Cada conta comporta até 30 modelos. A exclusão da conta remove perfil, atividades e modelos em nuvem.
+
+### Configurar Supabase e Vercel
+
+1. Use um projeto Supabase de teste para a prévia. Verifique projetos ou tabelas existentes antes de aplicar a [migration](supabase/migrations/202612050001_runlab_accounts.sql). Em um projeto de teste novo, aplique o arquivo pelo editor SQL ou pelo fluxo de migrations do Supabase.
+2. Em **Authentication**, habilite e-mail e senha, configure confirmação de e-mail e SMTP e autorize os URLs exatos de redirecionamento do ambiente. Para a prévia, cadastre `<origem-da-prévia>/entrar` e `<origem-da-prévia>/entrar?recuperar=1`. Em desenvolvimento, use a origem local do Vite. Os links PKCE de confirmação e recuperação devem ser abertos no navegador que iniciou o fluxo.
+3. Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` em **Preview** na Vercel ou em `.env.local` seguindo [.env.example](.env.example). Use apenas a chave pública publishable ou anon. O build recusa chaves de servidor neste campo.
+4. Gere uma nova prévia após configurar as variáveis e teste com duas contas. O modo visitante continua disponível quando o Supabase está ausente.
+
+A migration cria `profiles`, `activities` e `visual_models`, vinculadas a `auth.users`. As métricas discriminadas por modalidade, incluindo exercícios e séries, formam um documento validado que é salvo atomicamente por atividade. As políticas RLS aplicam a propriedade no banco, e a exclusão em cascata remove os registros privados junto com a conta. O teste [owner_isolation.sql](supabase/tests/owner_isolation.sql) roda no PostgreSQL e verifica papéis anônimo e autenticado, isolamento entre dois usuários, validação, revisão de modelos e exclusão. Em um banco de teste Supabase, use `psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_isolation.sql` com a conexão indicada pelo projeto. O teste usa registros temporários e faz rollback.
+
+A validação em Android e iOS físicos e a configuração de um Supabase hospedado ficam para o aceite da prévia. As próximas integrações planejadas são Strava e IA.

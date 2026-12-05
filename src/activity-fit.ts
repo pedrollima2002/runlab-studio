@@ -9,6 +9,8 @@ type FitRecord = NonNullable<ParsedFit['records']>[number] & {
   enhanced_altitude?: number
   speed?: number
   enhanced_speed?: number
+  cadence?: number
+  power?: number
   position_lat?: number
   position_long?: number
   timestamp?: Date
@@ -22,6 +24,10 @@ type FitSession = NonNullable<ParsedFit['sessions']>[number] & {
   total_elapsed_time?: number
   total_timer_time?: number
   total_moving_time?: number
+  avg_cadence?: number
+  avg_power?: number
+  max_speed?: number
+  enhanced_max_speed?: number
   avg_heart_rate?: number
   max_heart_rate?: number
   total_ascent?: number
@@ -148,6 +154,8 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
   if (descent !== null) availableFields.push('descida acumulada')
   if (records.some((record) => fitPosition(record))) availableFields.push('GPS')
   if (records.some(record => finiteNonNegative(record.enhanced_speed ?? record.speed))) availableFields.push('velocidade')
+  if (finiteNonNegative(session?.avg_cadence) || records.some(record => finiteNonNegative(record.cadence))) availableFields.push('cadência')
+  if (finiteNonNegative(session?.avg_power) || records.some(record => finiteNonNegative(record.power))) availableFields.push('potência')
   if (records.some((record) => record.altitude !== undefined || record.enhanced_altitude !== undefined)) availableFields.push('altitude')
   if (selectedLaps.length > 0) availableFields.push('voltas originais')
   if (events.some((event) => event.event === 'timer')) availableFields.push('eventos do cronômetro')
@@ -178,6 +186,7 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
     format: 'fit',
     fileName,
     sport: session?.sport ?? null,
+    cycling: { cadence: session?.avg_cadence, power: session?.avg_power, maximumSpeed: session?.enhanced_max_speed ?? session?.max_speed },
     startedAt: session?.start_time ?? null,
     distance: { value: session?.total_distance, source: 'fit-session' },
     elapsed: { value: session?.total_elapsed_time, source: 'fit-session' },
@@ -193,6 +202,8 @@ export function normalizeFit(parsed: ParsedFit, fileName: string): NormalizedAct
       heartRateBpm: record.heart_rate,
       altitudeMeters: record.enhanced_altitude ?? record.altitude,
       speedMetersPerSecond: record.enhanced_speed ?? record.speed,
+      cadenceRpm: record.cadence,
+      powerWatts: record.power,
       position: fitPosition(record),
     }] : []),
     laps,
