@@ -48,7 +48,7 @@ import {
 } from './studio-config'
 import { clearImportedSessionMark, importedSessionWasLost, useStudioSession } from './studio-session'
 import { createRouteDrawing } from './route-geometry'
-import { characterNames, defaultCharacter, type CharacterKind } from './character.ts'
+import { characterForSticker, characterNames, defaultCharacter, type CharacterKind } from './character.ts'
 import { renderVideo, videoMimeType } from './video-export.ts'
 import { ModelLibrary } from './model-library.tsx'
 import { applyModelStyle } from './studio-models.ts'
@@ -130,6 +130,7 @@ export function Studio() {
   const workout = history.present.workout ?? emptyWorkout
   const strength = sport === 'strength'
   const cycling = sport === 'cycling'
+  const positionedCharacter = characterForSticker(character, Boolean(appearance.preset), strength, history.present.characterPositionExplicit)
   const workoutSummary = useMemo(() => summarizeWorkout(workout), [workout])
   const fallbackTitle = strength ? 'Seu treino' : cycling ? 'Seu pedal' : 'Sua corrida'
   const photoAdjustments = history.present.photoPreferences ?? defaultPhotoAdjustments
@@ -231,6 +232,7 @@ export function Studio() {
     shots,
     shotPage,
     character,
+    characterPositionExplicit: history.present.characterPositionExplicit,
     title: activity.title.trim() || fallbackTitle,
     ...(strength ? { muscleGroups: workoutSummary.groups } : {}),
     date: formatActivityDate(activity.date),
@@ -946,7 +948,7 @@ export function Studio() {
             <label className="field">Personagem
               <select aria-label="Personagem" value={character?.kind ?? ''} onChange={event => {
                 const kind = event.target.value as CharacterKind | ''
-                dispatchHistory({ type: 'update', next: { ...history.present, character: kind ? { ...defaultCharacter, ...character, kind, visible: true } : null } })
+                dispatchHistory({ type: 'update', next: { ...history.present, characterPositionExplicit: kind && character ? history.present.characterPositionExplicit : undefined, character: kind ? { ...defaultCharacter, ...character, kind, visible: true } : null } })
               }}>
                 <option value="">Nenhum</option>
                 {Object.entries(characterNames).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
@@ -962,8 +964,10 @@ export function Studio() {
                 ['y', 'Posição vertical do personagem', 0, 1, .01],
                 ['speed', 'Velocidade do personagem', .6, 1.6, .05],
               ] as const).map(([key, label, min, max, step]) => <label className="range-field" key={key}>{label}
-                <input type="range" min={min} max={max} step={step} value={character[key]} onChange={event => dispatchHistory({
-                  type: 'update', group: `character-${key}`, next: { ...history.present, character: { ...character, [key]: Number(event.target.value) } },
+                <input type="range" min={min} max={max} step={step} value={(positionedCharacter ?? character)[key]} onChange={event => dispatchHistory({
+                  type: 'update', group: `character-${key}`, next: { ...history.present, ...(key === 'speed' ? {} : { characterPositionExplicit: true }), character: {
+                    ...(key === 'speed' ? character : positionedCharacter ?? character), [key]: Number(event.target.value),
+                  } },
                 })} onBlur={endTyping} onPointerUp={endTyping} onPointerCancel={endTyping} />
               </label>)}
               <label className="save-toggle"><input type="checkbox" checked={character.visible} onChange={event => dispatchHistory({

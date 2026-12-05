@@ -1,7 +1,8 @@
+import { boundedText, metricArtwork, titleArtwork, type Area } from './sticker-layout.ts'
 import { muscleArtwork } from './muscle-art.ts'
 import { muscleNames } from './sports.ts'
-import type { StickerData, StickerMetric } from './sticker-data.ts'
-import { characterMarkup } from './character.ts'
+import type { StickerData } from './sticker-data.ts'
+import { characterForSticker, characterMarkup } from './character.ts'
 import { layoutShots, shotStyleDefaults } from './interval-art.ts'
 import { formatPace } from './pace.ts'
 import { accentColors, textColors, type Appearance, type Template } from './studio-config.ts'
@@ -58,33 +59,6 @@ export type PhotoComposition = {
   adjustments: PhotoAdjustments
 }
 
-function escapeXml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
-  })[character] ?? character)
-}
-
-export function wrapExportText(value: string, maximumCharacters = 24, maximumLines = 2): string[] {
-  const words = value.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return ['Sua corrida']
-
-  const lines: string[] = []
-  for (const word of words) {
-    const current = lines.at(-1)
-    if (!current) lines.push(word)
-    else if (`${current} ${word}`.length <= maximumCharacters) lines[lines.length - 1] = `${current} ${word}`
-    else if (lines.length < maximumLines) lines.push(word)
-    else {
-      lines[lines.length - 1] = `${current.slice(0, Math.max(1, maximumCharacters - 1))}…`
-      break
-    }
-  }
-
-  return lines.map((line) => line.length > maximumCharacters
-    ? `${line.slice(0, Math.max(1, maximumCharacters - 1))}…`
-    : line)
-}
-
 export function buildExportFilename(distance: string, format: ExportFormat): string {
   const normalizedDistance = distance
     .normalize('NFD')
@@ -94,10 +68,6 @@ export function buildExportFilename(distance: string, format: ExportFormat): str
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'corrida'
   return `runlab-${normalizedDistance}km-${format}.png`
-}
-
-function textLines(lines: string[], x: number, y: number, size: number, color: string, anchor = 'start'): string {
-  return `<text data-role="title" x="${x}" y="${y}" fill="${color}" font-family="Inter, Arial, sans-serif" font-size="${size}" font-weight="750" text-anchor="${anchor}">${lines.map((line, index) => `<tspan x="${x}" dy="${index === 0 ? 0 : Math.round(size * 1.16)}">${escapeXml(line)}</tspan>`).join('')}</text>`
 }
 
 function brand(x: number, y: number, color: string, accent: string, anchor = 'start'): string {
@@ -111,7 +81,12 @@ function courseArt(x: number, y: number, width: number, height: number, accent: 
   if (route) {
     const { drawing, appearance } = route
     if (!appearance.visible || drawing.paths.length === 0) return ''
-    const scale = Math.min(width / 250, height / 180)
+    const bleed = appearance.showMarkers ? 4 * appearance.thickness : appearance.thickness
+    const scale = Math.min(
+      width / 250, height / 180,
+      width / ((250 + bleed) * appearance.scale + 2 * Math.abs(appearance.offsetX)),
+      height / ((180 + bleed) * appearance.scale + 2 * Math.abs(appearance.offsetY)),
+    )
     const left = x + (width - 250 * scale) / 2
     const top = y + (height - 180 * scale) / 2
     const transform = `translate(${left} ${top}) scale(${scale}) translate(${appearance.offsetX} ${appearance.offsetY}) translate(125 90) scale(${appearance.scale}) translate(-125 -90)`
@@ -126,57 +101,6 @@ function courseArt(x: number, y: number, width: number, height: number, accent: 
   return `<g transform="translate(${x} ${y}) scale(${scaleX} ${scaleY})" fill="none" stroke="${accent}" stroke-linecap="round" stroke-linejoin="round"><path d="M-35 141 25 115 51 124 70 100 109 91 129 59 170 65 186 43 216 52 260 17 M-23 170 39 140 65 147 88 122 130 111 150 83 182 88 203 69 224 78 269 48 M-45 114 11 89 35 100 55 77 93 70 113 36 155 41 171 18 209 25 245 -4" opacity=".24" stroke-width="1.5"/><path d="m27 125 31-18 24 9 17-28 39-11 13-29 29 4 17 19 27-25" stroke-width="3.5"/><circle cx="27" cy="125" r="5" fill="${accent}" stroke="none"/><circle cx="224" cy="46" r="6" fill="${accent}" stroke="none"/></g>`
 }
 
-function metricGrid(
-  metrics: StickerMetric[],
-  x: number,
-  y: number,
-  width: number,
-  color: string,
-  accent: string,
-  template: Template,
-  layout: CompositionAppearance['layout'],
-  compact: boolean,
-): string {
-  if (template === 'Clean') {
-    const rowHeight = compact ? 116 : 112
-    return metrics.map((metric, index) => {
-      const metricY = y + index * rowHeight
-      const value = `${escapeXml(metric.value)}${metric.unit ? ` <tspan font-size="22" opacity=".68">${escapeXml(metric.unit)}</tspan>` : ''}`
-      return `<g data-metric="${metric.key}" data-divider="horizontal"><text data-role="metric-label" x="${x}" y="${metricY}" fill="${color}" opacity=".72" font-family="Inter, Arial, sans-serif" font-size="26">${escapeXml(metric.label)}</text><text data-role="metric-value" x="${x + width}" y="${metricY + 50}" fill="${color}" font-family="Inter, Arial, sans-serif" font-size="48" font-weight="850" text-anchor="end">${value}</text><path d="M${x} ${metricY + 82} H${x + width}" stroke="${color}" opacity=".22"/></g>`
-    }).join('')
-  }
-
-  const minimal = template === 'Minimal'
-  const rowHeight = compact ? 142 : 178
-  const columnWidth = width / 2
-  const distanceIsFull = metrics[0]?.key === 'distance' && (minimal || layout === 'featured')
-
-  return metrics.map((metric, index) => {
-    const adjustedIndex = distanceIsFull && index > 0 ? index - 1 : index
-    const full = distanceIsFull && index === 0
-    const column = full ? 0 : adjustedIndex % 2
-    const row = full ? 0 : (distanceIsFull ? 1 : 0) + Math.floor(adjustedIndex / 2)
-    const cellX = x + column * columnWidth
-    const cellWidth = full ? width : columnWidth
-    const metricY = y + row * rowHeight
-    const centered = layout === 'centered'
-    const contentX = centered ? cellX + cellWidth / 2 : cellX + (minimal ? 26 : 0)
-    const anchor = centered ? 'middle' : 'start'
-    const valueColor = template === 'Performance' && metric.key === 'distance' ? accent : color
-    const valueSize = template === 'Performance' && metric.key === 'distance' ? (compact ? 66 : 72) : (compact ? 49 : 57)
-    const divider = minimal
-      ? centered
-        ? `<path d="M${cellX + 12} ${metricY - 30} H${cellX + cellWidth - 28}" stroke="${accent}" stroke-width="6"/>`
-        : `<path d="M${cellX + 3} ${metricY - 24} V${metricY + 92}" stroke="${accent}" stroke-width="6"/>`
-      : metric.key === 'distance' && layout === 'featured'
-        ? `<path d="M${cellX} ${metricY + 105} H${cellX + cellWidth - 24}" stroke="${color}" opacity=".25"/>`
-        : ''
-    const unit = metric.unit ? `<text data-role="metric-unit" x="${contentX}" y="${metricY + 104}" fill="${color}" opacity=".72" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="650" text-anchor="${anchor}">${escapeXml(metric.unit)}</text>` : ''
-    const dividerOrientation = minimal ? (centered ? 'horizontal' : 'vertical') : metric.key === 'distance' && layout === 'featured' ? 'horizontal' : 'none'
-    return `<g data-metric="${metric.key}" data-divider="${dividerOrientation}">${divider}<text data-role="metric-label" x="${contentX}" y="${metricY}" fill="${color}" opacity=".72" font-family="Inter, Arial, sans-serif" font-size="26" text-anchor="${anchor}">${escapeXml(metric.label)}</text><text data-role="metric-value" x="${contentX}" y="${metricY + 63}" fill="${valueColor}" font-family="Inter, Arial, sans-serif" font-size="${valueSize}" font-weight="850" text-anchor="${anchor}">${escapeXml(metric.value)}</text>${unit}</g>`
-  }).join('')
-}
-
 function background(template: Template, width: number, height: number, accent: string): string {
   if (template === 'Clean') return `<rect width="${width}" height="${height}" fill="url(#clean-bg)"/>`
   return `<rect width="${width}" height="${height}" fill="url(#dark-bg)"/><circle cx="${width * .92}" cy="${height * .30}" r="${width * .55}" fill="${accent}" opacity=".12"/>`
@@ -184,47 +108,55 @@ function background(template: Template, width: number, height: number, accent: s
 
 function readyArtwork(data: StickerData, appearance: CompositionAppearance, width: number, height: number, color: string, accent: string): string {
   const preset = appearance.preset
+  if (preset === 'intervals') return shotArtwork(data, appearance, width, height, color, accent)
   const margin = 86
   const middle = width / 2
-  const title = wrapExportText(data.title, 27, 2)
+  const inner = width - 2 * margin
   const top = height * .16
-  const header = brand(margin, top, color, accent)
-    + textLines(title, margin, top + 100, 60, color)
-    + (data.date ? `<text x="${margin}" y="${top + 198}" fill="${color}" opacity=".75" font-family="Arial,sans-serif" font-size="29">${escapeXml(data.date)}</text>` : '')
-  const metric = (item: StickerMetric, x: number, y: number, size: number, anchor = 'start', fill = color) =>
-    `<g data-metric="${item.key}" text-anchor="${anchor}" fill="${fill}" font-family="Arial,sans-serif"><text x="${x}" y="${y}" font-size="28" opacity=".78">${escapeXml(item.label)}</text><text x="${x}" y="${y + size}" font-weight="800" font-size="${size}">${escapeXml(item.value)}${item.unit ? ` <tspan font-size="26">${escapeXml(item.unit)}</tspan>` : ''}</text></g>`
-  const row = (items: StickerMetric[], y: number) => items.map((item, index) =>
-    metric(item, margin + (index + .5) * (width - 2 * margin) / items.length, y, items.length > 3 ? 37 : 48, 'middle')).join('')
-  if (preset === 'intervals') return shotArtwork(data, appearance, width, height, color, accent)
+  const title = (y: number, align: 'start' | 'middle') => titleArtwork(data.title, { x: margin, y, width: inner, height: 153 },
+    { size: 60, color }, align)
+  const header = brand(margin, top, color, accent) + title(top + 34, 'start')
+    + (data.date ? boundedText(data.date, margin, top + 206, inner, { size: 29, color, opacity: .75, role: 'date' }) : '')
+  const grid = (y: number, items = data.metrics, columns = items.length === 4 ? 2 : 3) =>
+    metricArtwork(items, { x: margin, y, width: inner, height: height - y - 50 }, {
+      color, accent, columns, align: 'middle', valueSize: 48, rowHeight: 126,
+    })
+
   if (preset === 'route') {
-    const real = data.route ? courseArt(margin, height * .35, width - 2 * margin, height * .37, accent, data.route) : ''
-    return header + real + row(data.metrics, height * .81)
+    const metricsY = height * (data.metrics.length > 3 ? .73 : .79)
+    const routeY = Math.max(height * .35, top + 230)
+    const real = data.route ? courseArt(margin, routeY, inner, metricsY - routeY - 22, accent, data.route) : ''
+    return header + real + grid(metricsY)
   }
   if (preset === 'minimal') {
     return brand(middle, height * .36, color, accent, 'end')
-      + textLines(title, middle, height * .47, 60, color, 'middle')
+      + title(height * .435, 'middle')
       + `<path d="M${middle - 72} ${height * .59} h144" stroke="${accent}" stroke-width="5"/>`
-      + row(data.metrics, height * .67)
+      + grid(height * .635)
   }
   if (preset === 'complete') {
-    const rows = data.metrics.map((item, index) => {
-      const y = height * .38 + index * height * .09
-      return `<path d="M${margin} ${y + 58} H${width - margin}" stroke="${accent}" opacity=".55"/>` + metric(item, margin, y, 47)
-    }).join('')
-    return header + rows
+    const y = height * .38
+    return header + metricArtwork(data.metrics, { x: margin, y, width: inner, height: height - y - 50 }, {
+      color, accent, columns: 1, align: 'start', valueSize: 47, rowHeight: 105, divider: 'horizontal', bottomDivider: true,
+    })
   }
-  const featured = data.metrics.find(item => item.key === (preset === 'performance' ? (data.metrics.some(metric => metric.key === 'speed') ? 'speed' : 'pace') : 'distance')) ?? data.metrics[0]
+
+  const preferred = preset === 'performance' ? (data.metrics.some(metric => metric.key === 'speed') ? 'speed' : 'pace') : 'distance'
+  const featured = data.metrics.find(item => item.key === preferred) ?? data.metrics[0]
   const others = data.metrics.filter(item => item !== featured)
-  const featuredY = height * .48
+  const cardY = height * .44
+  const spotlight = (area: Area, valueSize: number, align: 'start' | 'middle') => featured
+    ? metricArtwork([featured], area, { color, accent, columns: 1, align, valueSize, rowHeight: area.height }) : ''
+  if (!featured) return header
   if (preset === 'performance') {
     return header
-      + `<rect x="${margin}" y="${featuredY - 70}" width="${width - 2 * margin}" height="245" rx="30" fill="${accent}" opacity=".14"/><path d="M${margin + 30} ${featuredY + 145} h240" stroke="${accent}" stroke-width="7"/>`
-      + (featured ? metric(featured, margin + 36, featuredY, 111, 'start', color) : '')
-      + row(others, height * .74)
+      + `<rect x="${margin}" y="${cardY}" width="${inner}" height="240" rx="30" fill="${accent}" opacity=".14"/><path d="M${margin + 30} ${cardY + 218} h240" stroke="${accent}" stroke-width="7"/>`
+      + spotlight({ x: margin + 24, y: cardY + 14, width: inner - 48, height: 192 }, 111, 'start')
+      + grid(Math.max(height * .70, cardY + 264), others)
   }
-  return header + (featured ? metric(featured, middle, featuredY, 146, 'middle') : '')
+  return header + spotlight({ x: margin, y: cardY + 10, width: inner, height: height * .23 - 18 }, 146, 'middle')
     + `<path d="M${margin} ${height * .68} H${width - margin}" stroke="${accent}" stroke-width="6"/>`
-    + row(others, height * .76)
+    + grid(height * .72, others)
 }
 
 function shotArtwork(data: StickerData, appearance: CompositionAppearance, width: number, height: number, color: string, accent: string) {
@@ -232,13 +164,14 @@ function shotArtwork(data: StickerData, appearance: CompositionAppearance, width
   const layout = layoutShots(data.shots ?? [], data.shotPage)
   const left = 70
   const right = width - left
-  const text = (value: string, x: number, y: number, size: number, anchor = 'start', weight = 600) =>
-    `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" text-anchor="${anchor}" font-weight="${weight}" font-family="Inter,Arial,sans-serif">${escapeXml(value)}</text>`
+  const text = (value: string, x: number, y: number, size: number, width: number, anchor: 'start' | 'middle' | 'end' = 'start', weight = 600) =>
+    boundedText(value, x, y, width, { size, color, anchor, weight })
   const info = [`${layout.count} ${layout.count === 1 ? 'tiro' : 'tiros'}`, data.date,
     layout.pages > 1 ? `Página ${layout.page + 1}/${layout.pages}` : null].filter(Boolean).join(' · ')
-  const header = brand(left, 106, color, accent) + textLines(wrapExportText(data.title, 30), left, 180, 52, color)
-    + text(info, left, 280, 30)
-  if (!layout.count) return header + text('Selecione tiros em Análises para gerar o gráfico.', left, height * .48, 32)
+  const header = brand(left, 106, color, accent)
+    + titleArtwork(data.title, { x: left, y: 124, width: width - left * 2 - 180, height: 110 }, { size: 52, color })
+    + text(info, left, 274, 30, 570)
+  if (!layout.count) return header + text('Selecione tiros em Análises para gerar o gráfico.', left, height * .48, 32, right - left)
   const top = height * .25
   const bottom = height * (style.summary ? .88 : .94)
   const step = Math.min(style.detail ? 98 : 70, (bottom - top) / layout.rows.length)
@@ -250,20 +183,20 @@ function shotArtwork(data: StickerData, appearance: CompositionAppearance, width
     const baseline = center + size * .34
     const thickness = step * (style.detail ? .45 : .31)
     return `<g data-shot="${shot.index + 1}"${shot.corrected ? ' data-corrected="true"' : ''}>`
-      + text(shot.label, left, baseline, size)
+      + text(shot.label, left, baseline, size, 87)
       + `<rect x="${barStart}" y="${center - thickness / 2}" width="${barWidth}" height="${thickness}" fill="${color}" opacity=".14" rx="${thickness / 2}"/><rect data-shot-bar="" x="${barStart}" y="${center - thickness / 2}" width="${(barWidth * shot.fraction).toFixed(6)}" height="${thickness}" fill="${accent}" rx="${thickness / 2}"/>`
-      + (style.distances ? text(`${Math.round(shot.meters!)} m`, right - 174, baseline, size * .85, 'end') : '')
-      + text(`${shot.pace}/km`, right, baseline, size, 'end', 750) + '</g>'
+      + (style.distances ? text(`${Math.round(shot.meters!)} m`, right - 174, baseline, size * .85, 151, 'end') : '')
+      + text(`${shot.pace}/km`, right, baseline, size, 161, 'end', 750) + '</g>'
   }).join('')
   const footerY = height * .932
   const footer = style.summary
     ? `<path d="M${left} ${footerY - 37} H${right}" stroke="${accent}" opacity=".65"/>`
-      + text(`${(layout.meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`, left, footerY + 17, 39)
-      + text(formatPace(Math.round(layout.seconds)), width / 2, footerY + 17, 39, 'middle')
-      + text(`${formatPace(Math.round(layout.pace!))}/km`, right, footerY + 17, 39, 'end')
+      + text(`${(layout.meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`, left, footerY + 17, 39, 285)
+      + text(formatPace(Math.round(layout.seconds)), width / 2, footerY + 17, 39, 285, 'middle')
+      + text(`${formatPace(Math.round(layout.pace!))}/km`, right, footerY + 17, 39, 285, 'end')
     : ''
   return header + rows + footer
-    + (layout.omitted ? text(`${layout.omitted} sem dados suficientes`, right, 280, 25, 'end') : '')
+    + (layout.omitted ? text(`${layout.omitted} sem dados suficientes`, right, 274, 25, 315, 'end') : '')
 }
 
 export function createExportSvg(
@@ -279,7 +212,6 @@ export function createExportSvg(
   const color = textColors[appearance.textColor].value
   const template = appearance.template
   const margin = compact ? 82 : 96
-  const titleLines = wrapExportText(data.title, compact ? 25 : 28, 2)
   const defs = `<defs><linearGradient id="dark-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#252d39"/><stop offset=".72" stop-color="#0b0e13"/></linearGradient><linearGradient id="clean-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf2"/><stop offset="1" stop-color="#e9dfd1"/></linearGradient></defs>`
   const shotBackground = appearance.preset === 'intervals' ? appearance.shots?.background : undefined
   const bg = transparent || options.hasPhoto ? ''
@@ -288,35 +220,82 @@ export function createExportSvg(
       : background(template, width, height, accent)
   let content = ''
 
+  const inner = width - margin * 2
+  const mainTitle = (x: number, y: number, textWidth: number, size: number, centered = false) =>
+    titleArtwork(data.title, { x, y, width: textWidth, height: size * 2.45 }, { size, color }, centered ? 'middle' : 'start')
+  const date = (x: number, y: number, centered = false) => data.date
+    ? boundedText(data.date, x, y, 400, { size: 29, color, opacity: .72, anchor: centered ? 'middle' : 'start', role: 'date' }) : ''
+  const metrics = (x: number, y: number, bottom: number, metricWidth: number, strength = false) => {
+    const minimal = template === 'Minimal'
+    const clean = template === 'Clean'
+    const centered = appearance.layout === 'centered'
+    const height = bottom - y
+    return metricArtwork(data.metrics, { x, y, width: metricWidth, height }, {
+      color, accent, columns: clean && !strength ? 1 : 2,
+      align: clean ? 'start' : centered ? 'middle' : 'start',
+      rowHeight: clean ? 104 : 147,
+      valueSize: clean ? 48 : compact ? 49 : 57,
+      divider: clean || (minimal && centered) || (template === 'Performance' && appearance.layout === 'featured') ? 'horizontal' : minimal ? 'vertical' : undefined,
+      bottomDivider: clean,
+      units: clean ? 'inline' : 'stack',
+      featured: !strength && !clean && (minimal || appearance.layout === 'featured'),
+      highlightDistance: template === 'Performance',
+    })
+  }
+
   if (data.muscleGroups) {
-    const titleY = compact ? 215 : 340
-    const mapY = compact ? 425 : 630
-    const mapScale = compact ? 2 : 2.75
+    const titleY = compact ? 160 : 284
+    const mapY = compact ? 396 : 615
+    const mapScale = compact ? 2.02 : 2.78
     const muscleLabels = data.muscleGroups.map(group => muscleNames[group])
     const map = appearance.muscleMap === false
-      ? textLines(Array.from({ length: Math.ceil(muscleLabels.length / 3) }, (_, index) => muscleLabels.slice(index * 3, index * 3 + 3).join(' · ')), width / 2, mapY, 31, color, 'middle')
+      ? muscleLabels.slice().reduce<string[][]>((rows, label, index) => {
+        if (index % 3 === 0) rows.push([])
+        rows.at(-1)!.push(label)
+        return rows
+      }, []).map((row, index) => boundedText(row.join(' · '), width / 2, mapY + index * 43, inner - 200, { size: 31, color, anchor: 'middle' })).join('')
       : muscleArtwork(data.muscleGroups, accent, color, width / 2 - 105 * mapScale, mapY, mapScale)
-    content = `<g data-sport="strength">${brand(margin, compact ? 100 : 170, color, accent)}${textLines(titleLines, margin, titleY, compact ? 62 : 72, color)}${data.date ? `<text x="${margin}" y="${titleY + 115}" fill="${color}" font-size="29">${escapeXml(data.date)}</text>` : ''}${map}${metricGrid(data.metrics, margin, compact ? 1010 : 1450, width - margin * 2, color, accent, template, appearance.layout, compact)}</g>`
+    content = `<g data-sport="strength">${brand(margin, compact ? 100 : 170, color, accent)}${mainTitle(margin, titleY, inner, compact ? 62 : 72)}${date(margin, titleY + (compact ? 178 : 199))}${map}${metrics(margin, compact ? 1025 : 1440, height - 66, inner, true)}</g>`
+    if (appearance.preset) content = `<g data-ready-model="${appearance.preset}">${content}</g>`
   } else if (appearance.preset) {
     content = `<g data-ready-model="${appearance.preset}">${readyArtwork(data, appearance, width, height, color, accent)}</g>`
   } else if (template === 'Minimal') {
-    const titleY = compact ? 350 : 620
-    const metricsY = compact ? 650 : 1020
-    content = `${brand(margin, compact ? 125 : 270, color, accent)}${textLines(titleLines, appearance.layout === 'centered' ? width / 2 : margin, titleY, compact ? 67 : 76, color, appearance.layout === 'centered' ? 'middle' : 'start')}${data.date ? `<text x="${appearance.layout === 'centered' ? width / 2 : margin}" y="${titleY + 118}" fill="${color}" opacity=".72" font-family="Inter, Arial, sans-serif" font-size="28" text-anchor="${appearance.layout === 'centered' ? 'middle' : 'start'}">${escapeXml(data.date)}</text>` : ''}${courseArt(margin, compact ? 430 : 735, width - margin * 2, compact ? 170 : 230, accent, data.route)}${metricGrid(data.metrics, margin, metricsY, width - margin * 2, color, accent, template, appearance.layout, compact)}<rect x="${margin}" y="${height - (compact ? 95 : 220)}" width="180" height="12" rx="6" fill="${accent}"/>`
+    const centered = appearance.layout === 'centered'
+    const titleY = compact ? 240 : 485
+    const courseY = compact ? 455 : 740
+    const metricsY = compact ? 650 : 1000
+    content = brand(margin, compact ? 125 : 270, color, accent)
+      + mainTitle(margin, titleY, inner, compact ? 67 : 76, centered)
+      + date(centered ? width / 2 : margin, courseY - 15, centered)
+      + courseArt(margin, courseY, inner, metricsY - courseY - 16, accent, data.route)
+      + metrics(margin, metricsY, height - (compact ? 120 : 242), inner)
+      + `<rect x="${margin}" y="${height - (compact ? 95 : 220)}" width="180" height="12" rx="6" fill="${accent}"/>`
   } else if (template === 'Clean') {
-    const courseY = compact ? 300 : 520
-    const metricsY = compact ? 680 : 1120
-    content = `${textLines(titleLines, margin, compact ? 150 : 280, compact ? 61 : 70, color)}${data.date ? `<text x="${margin}" y="${compact ? 300 : 430}" fill="${color}" opacity=".68" font-family="Inter, Arial, sans-serif" font-size="28">${escapeXml(data.date)}</text>` : ''}<text x="${width - margin}" y="${compact ? 125 : 270}" fill="${accent}" font-family="Inter, Arial, sans-serif" font-size="27" font-weight="900" letter-spacing="5" text-anchor="end">RUNLAB</text>${courseArt(margin, courseY, width - margin * 2, compact ? 270 : 390, accent, data.route)}${metricGrid(data.metrics, margin, metricsY, width - margin * 2, color, accent, template, appearance.layout, compact)}${brand(width - margin, height - (compact ? 72 : 240), color, accent, 'end')}`
+    const courseY = compact ? 340 : 540
+    const metricsY = compact ? 635 : 1065
+    content = mainTitle(margin, compact ? 155 : 256, inner, compact ? 61 : 70)
+      + date(margin, courseY - 13)
+      + `<text x="${width - margin}" y="${compact ? 125 : 230}" fill="${accent}" font-family="Arial,sans-serif" font-size="27" font-weight="900" letter-spacing="5" text-anchor="end">RUNLAB</text>`
+      + courseArt(margin, courseY, inner, metricsY - courseY - 25, accent, data.route)
+      + metrics(margin, metricsY, height - (compact ? 119 : 282), inner)
+      + brand(width - margin, height - (compact ? 72 : 240), color, accent, 'end')
   } else {
     const courseY = compact ? 180 : 330
-    const panelY = compact ? 520 : 900
-    content = `${brand(margin, compact ? 115 : 270, color, accent)}${courseArt(margin, courseY, width - margin * 2, compact ? 300 : 420, accent, data.route)}<path d="M${margin} ${panelY} V${height - (compact ? margin : 220)}" stroke="${accent}" stroke-width="9"/>${textLines(titleLines, margin + 40, panelY + 90, compact ? 60 : 68, color)}${data.date ? `<text x="${margin + 40}" y="${panelY + (titleLines.length > 1 ? 245 : 170)}" fill="${color}" opacity=".72" font-family="Inter, Arial, sans-serif" font-size="28">${escapeXml(data.date)}</text>` : ''}${metricGrid(data.metrics, margin + 40, panelY + (titleLines.length > 1 ? 365 : 290), width - margin * 2 - 60, color, accent, template, appearance.layout, compact)}`
+    const panelY = compact ? 479 : 835
+    const metricsY = panelY + (compact ? 218 : 255)
+    content = brand(margin, compact ? 115 : 270, color, accent)
+      + courseArt(margin, courseY, inner, panelY - courseY - 25, accent, data.route)
+      + `<path d="M${margin} ${panelY} V${height - (compact ? margin : 220)}" stroke="${accent}" stroke-width="9"/>`
+      + mainTitle(margin + 40, panelY, inner - 60, compact ? 60 : 68)
+      + date(margin + 40, metricsY - 21)
+      + metrics(margin + 30, metricsY, height - (compact ? margin : 200), inner - 46)
   }
+  const character = characterForSticker(data.character, Boolean(appearance.preset), Boolean(data.muscleGroups), data.characterPositionExplicit)
 
   return {
     width,
     height,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${bg}${content}${characterMarkup(data.character, width, height)}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${bg}${content}${characterMarkup(character, width, height)}</svg>`,
   }
 }
 

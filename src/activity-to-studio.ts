@@ -123,6 +123,7 @@ export function adaptActivityToStudio(activity: NormalizedActivity, base: Editor
     },
     routeAppearance: { ...base.routeAppearance },
     ...(cycling ? { character: { ...(base.character ?? defaultCharacter), kind: 'bike' as const } } : base.character ? { character: { ...base.character } } : {}),
+    ...(base.character && base.characterPositionExplicit ? { characterPositionExplicit: true } : {}),
     ...(base.photoPreferences ? { photoPreferences: { ...base.photoPreferences } } : {}),
     ...(base.preferredFormat ? { preferredFormat: base.preferredFormat } : {}),
     provenance: { kind: 'imported', edited: false, reference },

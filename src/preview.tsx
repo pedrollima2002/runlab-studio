@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { characterSvg } from './character.ts'
+import { characterForSticker, characterSvg } from './character.ts'
 import { CharacterHandle, type CharacterEditor } from './character-handle.tsx'
 import { demo, metrics } from './demo'
 import { createExportSvg, type ExportFormat } from './export-engine'
@@ -25,7 +25,7 @@ export type StickerPhoto = {
   gradient: number
 }
 
-type StickerAppearance = Pick<Appearance, 'preset' | 'shots'> & {
+type StickerAppearance = Pick<Appearance, 'preset' | 'shots' | 'muscleMap'> & {
   accentColor: AccentColor
   textColor: TextColor
   layout: StickerLayout
@@ -93,7 +93,8 @@ export function Sticker({
   const markup = useMemo(() => ({ __html: composition.svg }), [composition.svg])
   const preview = useRef<HTMLDivElement>(null)
   const clock = useRef<number | null>(null)
-  const character = data.character
+  const character = useMemo(() => characterForSticker(data.character, Boolean(selectedAppearance.preset), Boolean(data.muscleGroups), data.characterPositionExplicit),
+    [data.character, selectedAppearance.preset, data.muscleGroups, data.characterPositionExplicit])
   useLayoutEffect(() => {
     if (!animate || !character?.visible) return
     const target = preview.current?.querySelector('[data-character]')

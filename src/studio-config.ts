@@ -81,6 +81,7 @@ export type EditorState = {
   cycling?: { cadence: number | null; power: number | null; maximumSpeedKmh: number | null }
   importedTimes?: { elapsedSeconds: number | null; timerSeconds: number | null; movingSeconds: number | null }
   character?: Character | null
+  characterPositionExplicit?: boolean
   photoPreferences?: PhotoAdjustments
   preferredFormat?: 'transparent' | 'story' | 'feed'
   activity: ActivityData
@@ -205,7 +206,7 @@ export function editorHistoryReducer(history: EditorHistory, action: HistoryActi
     if (!history.present.character) return history
     const { x, y, size } = action.position
     return editorHistoryReducer(history, { type: 'update', group: 'character-gesture', next: {
-      ...history.present, character: { ...history.present.character, x, y, size },
+      ...history.present, characterPositionExplicit: true, character: { ...history.present.character, x, y, size },
     } })
   }
   if (action.type === 'end-group') {
@@ -249,6 +250,7 @@ export function editorHistoryReducer(history: EditorHistory, action: HistoryActi
 
 export function restoreDefaultAppearance(state: EditorState): EditorState {
   const { character, ...rest } = state
+  delete rest.characterPositionExplicit
   return { ...rest, appearance: createDefaultEditorState().appearance, ...(character !== undefined ? { character: null } : {}) }
 }
 
@@ -333,6 +335,7 @@ function isEditorState(value: unknown): value is EditorState {
   for (const [details, keys] of [[value.cycling, ['cadence', 'power', 'maximumSpeedKmh']], [value.importedTimes, ['elapsedSeconds', 'timerSeconds', 'movingSeconds']]] as const) {
     if (details !== undefined && (!isRecord(details) || !keys.every(key => isNullableFiniteNumber(details[key])))) return false
   }
+  if (value.characterPositionExplicit !== undefined && typeof value.characterPositionExplicit !== 'boolean') return false
   if (value.character !== undefined && value.character !== null && !isCharacter(value.character)) return false
   if (value.photoPreferences !== undefined && !isPhotoAdjustments(value.photoPreferences)) return false
   if (value.preferredFormat !== undefined && value.preferredFormat !== 'transparent' && value.preferredFormat !== 'story' && value.preferredFormat !== 'feed') return false
