@@ -1,5 +1,25 @@
 # Progresso do RUNLAB
 
+## Correção visual dos modelos prontos — 05/12/2026
+
+Reprodução no Clássico com um FIT sintético de ciclismo em 390 px. Com 23,89 km, 1:14:27 de cronômetro, 19,25 km/h, 124 bpm e 195 m de subida, o SVG antigo separava os centros das quatro métricas por 227 unidades. O rótulo do cronômetro media aproximadamente 272 unidades e invadia o retângulo do rótulo de velocidade em 19. Desempenho e Percurso GPS também cruzavam os limites entre métricas. A auditoria encontrou ainda colisão entre título e subtítulo em Intervalados.
+
+O SVG reserva uma área por métrica, mede a largura do texto com a mesma pilha de fontes locais, quebra rótulos em palavras e alinha valores pela altura do maior rótulo da linha. Títulos completos, datas, cabeçalho do gráfico, rota e ilustração muscular ocupam regiões próprias. O layout limita o desenho do GPS à área reservada. A posição padrão do personagem tem espaço próprio nos modelos prontos. Posições e escalas escolhidas no editor são preservadas na prévia, no PNG, no MP4 e ao salvar o modelo.
+
+| Modelo | Modalidades | Caso adicional | Formatos aprovados |
+| --- | --- | --- | --- |
+| Clássico | Corrida, ciclismo, musculação | Reprodução FIT com quatro métricas secundárias | PNG Story, Feed e transparente. MP4 Story e Feed. |
+| Desempenho | Corrida, ciclismo, musculação | Valor em destaque e métricas com unidades | PNG Story, Feed e transparente. MP4 Story e Feed. |
+| Percurso GPS | Corrida e ciclismo | Trajeto, marcadores e controles nos limites de escala e deslocamento | PNG Story, Feed e transparente. MP4 Story e Feed. |
+| Minimalista | Corrida, ciclismo, musculação | Largura de rótulos e grade com dados ausentes | PNG Story, Feed e transparente. MP4 Story e Feed. |
+| Resumo completo | Corrida, ciclismo, musculação | Métricas opcionais, título longo e data | PNG Story, Feed e transparente. MP4 Story e Feed. |
+| Intervalados | Corrida | 1, 10, 15 e 20 tiros e cabeçalho longo | PNG Story, Feed e transparente. MP4 Story e Feed. |
+
+A matriz `tests/sticker-layout.browser.mjs` verificou 864 composições em 360, 390, 768 e 1280 px, incluindo os templates compartilhados. Exercitou títulos longos, um ou vários dados ausentes, valores grandes, caixas de texto, margens e colisões com os elementos gráficos. Os 45 PNGs foram comparados por pixels com o SVG e os 30 MP4s H.264 tiveram textos e posição do personagem comparados em um quadro decodificado. A interface de musculação foi exercitada com cinco nomes longos e volume registrado de 12.500 kg × repetições. As regressões incluíram FIT/TCX, intervalados, Wheel Picker, GPS, modelos personalizados e arraste e pinça.
+
+Passaram 181 testes, lint, TypeScript e build. Chromium foi executado em desktop e com perfil móvel emulado. Android e iOS físicos aguardam validação. A gravação MP4 depende do encoder H.264 do navegador.
+
+
 ## Etapa 6A — Multiesportes
 
 Base `2950529` conferida na `main`: 172 testes, lint, TypeScript e build passaram. Após a 6A, passaram 175 testes, lint, TypeScript e build. As fixtures confirmaram identificação FIT/TCX de ciclismo, ausência de modalidade, cadência e potência opcionais, e cálculo de velocidade com a base de tempo declarada. A musculação tem séries editáveis, grupos associados ao cadastro e volume separado por exercício e unidade. Os dois esportes usam o SVG e o exportador já existentes.
