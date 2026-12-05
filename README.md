@@ -180,11 +180,50 @@ Em **Modelos na conta**, salve a edição visual atual ou escolha quais estilos 
 
 ### Configurar Supabase e Vercel
 
-1. Use um projeto Supabase de teste para a prévia. Verifique projetos ou tabelas existentes antes de aplicar a [migration](supabase/migrations/202612050001_runlab_accounts.sql). Em um projeto de teste novo, aplique o arquivo pelo editor SQL ou pelo fluxo de migrations do Supabase.
-2. Em **Authentication**, habilite e-mail e senha, configure confirmação de e-mail e SMTP e autorize os URLs exatos de redirecionamento do ambiente. Para a prévia, cadastre `<origem-da-prévia>/entrar` e `<origem-da-prévia>/entrar?recuperar=1`. Em desenvolvimento, use a origem local do Vite. Os links PKCE de confirmação e recuperação devem ser abertos no navegador que iniciou o fluxo.
-3. Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` em **Preview** na Vercel ou em `.env.local` seguindo [.env.example](.env.example). Use apenas a chave pública publishable ou anon. O build recusa chaves de servidor neste campo.
-4. Gere uma nova prévia após configurar as variáveis e teste com duas contas. O modo visitante continua disponível quando o Supabase está ausente.
+#### Banco de produção
 
-A migration cria `profiles`, `activities` e `visual_models`, vinculadas a `auth.users`. As métricas discriminadas por modalidade, incluindo exercícios e séries, formam um documento validado que é salvo atomicamente por atividade. As políticas RLS aplicam a propriedade no banco, e a exclusão em cascata remove os registros privados junto com a conta. O teste [owner_isolation.sql](supabase/tests/owner_isolation.sql) roda no PostgreSQL e verifica papéis anônimo e autenticado, isolamento entre dois usuários, validação, revisão de modelos e exclusão. Em um banco de teste Supabase, use `psql -v ON_ERROR_STOP=1 -f supabase/tests/owner_isolation.sql` com a conexão indicada pelo projeto. O teste usa registros temporários e faz rollback.
+1. No painel do Supabase, abra o projeto **runlab-studio** e confira se o **Project Reference** é o mesmo da URL do projeto cadastrada na Vercel. No **SQL Editor**, execute a [consulta de ativação](supabase/checks/activation.sql). Para a primeira instalação, `auth.users` deve existir, e as tabelas e funções RUNLAB devem aparecer como `null` em `objetos`. Se houver objetos do RUNLAB, confira a lista de migrations antes de prosseguir. Um esquema parcial ou divergente precisa de revisão antes da aplicação.
+2. Em um checkout descartável da `main`, use a [CLI oficial do Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started). Use o identificador conferido no painel no lugar de `<project-ref>` e autentique-se no navegador ou no terminal.
 
-A validação em Android e iOS físicos e a configuração de um Supabase hospedado ficam para o aceite da prévia. As próximas integrações planejadas são Strava e IA.
+   ```sh
+   supabase login
+   supabase init
+   supabase link --project-ref <project-ref>
+   supabase migration list --linked
+   supabase db push --linked --dry-run
+   ```
+
+   Rode `supabase init` apenas se o checkout ainda não tiver `supabase/config.toml`. Se o dry run listar somente `202612050001_runlab_accounts.sql` e os objetos do RUNLAB ainda não existirem, execute `supabase db push --linked`. Se a versão já estiver registrada e os objetos conferirem, pule a aplicação. Se houver outra migration pendente, histórico divergente ou objetos sem registro, pare para revisar o estado do banco.
+   Se preferir o painel em um projeto vazio, execute a migration completa no **SQL Editor** do projeto conferido. Esse método cria o esquema, mas não registra a versão no histórico da CLI. Evite reaplicar o SQL ou usar `db push` sobre esses objetos sem reconciliar o histórico.
+3. Execute novamente a consulta de ativação. O resultado esperado tem três tabelas com RLS ativa, sem acesso para `anon` e com uma política de proprietário para `authenticated` em cada uma. As cláusulas `USING` e `WITH CHECK` comparam `owner_id` a `auth.uid()`.
+
+| Tabela | Conteúdo |
+| --- | --- |
+| `public.profiles` | Perfil e preferências da conta |
+| `public.activities` | Corrida, ciclismo e musculação, diferenciados por `sport`. O histórico consulta essas mesmas linhas. |
+| `public.visual_models` | Modelos personalizados sincronizados e suas revisões |
+
+Os registros pertencem a identidades em `auth.users`. A migration versionada cria tabelas, índices, validações, funções e políticas em uma transação. Exercícios e séries ficam no documento de métricas da atividade. A função de exclusão em cascata só remove dados quando a própria conta autenticada solicita a exclusão pelo aplicativo.
+
+#### Autenticação e deploy
+
+Em **Authentication → URL Configuration**, use `https://runlab-studio.vercel.app` como **Site URL** e adicione estas duas entradas em **Redirect URLs**:
+
+- `https://runlab-studio.vercel.app/entrar` para confirmação de cadastro.
+- `https://runlab-studio.vercel.app/entrar?recuperar=1` para recuperação de senha.
+
+Habilite o provedor **Email**, o cadastro e **Confirm email**. Configure SMTP próprio para entregar e-mails a usuários do site e teste a entrega. Abra os links de cadastro e recuperação no mesmo navegador e perfil que iniciou a operação, pois a aplicação usa PKCE.
+
+Na Vercel, verifique `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente **Production**. Use a URL HTTPS e a chave pública publishable ou anon do mesmo projeto. O build recusa chaves de servidor nesse campo. Se as variáveis foram adicionadas ou alteradas depois do último build, faça **Redeploy** do deployment **Production** da `main`. O Vite incorpora esses valores no build.
+
+Para validar em uma prévia, use as mesmas duas variáveis no ambiente **Preview**, apontando para um Supabase de teste com a migration aplicada. Cadastre `/entrar` e `/entrar?recuperar=1` com a origem exata da prévia e gere um novo build após definir as variáveis.
+
+#### Aceite em duas contas
+
+1. Abra [Conta RUNLAB](https://runlab-studio.vercel.app/entrar) no navegador e confirme que o formulário aparece. Cadastre a conta A, confirme o e-mail, entre e use a recuperação de senha. Confira que a nova senha permite entrar.
+2. Na conta A, salve uma atividade no histórico e um visual em **Modelos na conta**. Saia, entre com a conta A em outro perfil do navegador e confirme que os dois registros continuam disponíveis.
+3. Em outro perfil do navegador, crie a conta B. Confirme que a atividade e o modelo da conta A não aparecem. Depois de sair, confirme que o histórico privado fica indisponível e que o Estúdio segue acessível como visitante.
+
+O teste automatizado [owner_isolation.sql](supabase/tests/owner_isolation.sql) verifica no PostgreSQL o bloqueio de leitura, edição e exclusão entre duas contas e o bloqueio anônimo. Rode-o somente em um banco de teste inicializado com a migration. Ele insere registros sintéticos em uma transação e executa rollback.
+
+A Etapa 6B depende do aceite no Supabase hospedado. As próximas integrações planejadas são Strava e IA.

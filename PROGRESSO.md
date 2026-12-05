@@ -1,5 +1,12 @@
 # Progresso do RUNLAB
 
+## Etapa 6B — preparação para ativação hospedada
+
+Foi revisada a versão da `main` em `4d85d5f`. O frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e faz confirmação de cadastro e recuperação com PKCE. A migration única `202612050001_runlab_accounts.sql` foi aplicada em banco PostgreSQL local limpo. A consulta de ativação confirmou as três tabelas, RLS habilitada, ausência de privilégios anônimos e as três políticas por proprietário. A suíte de isolamento passou.
+
+O Chromium passou pelos fluxos de confirmação por e-mail, recuperação, login, logout, histórico, modelos sincronizados e isolamento entre duas contas em GoTrue, PostgREST e PostgreSQL locais. Passaram 181 testes, lint, TypeScript e build. A aplicação da migration e a validação ponta a ponta no projeto Supabase hospedado continuam pendentes.
+
+
 ## Correção visual dos modelos prontos — 05/12/2026
 
 Reprodução no Clássico com um FIT sintético de ciclismo em 390 px. Com 23,89 km, 1:14:27 de cronômetro, 19,25 km/h, 124 bpm e 195 m de subida, o SVG antigo separava os centros das quatro métricas por 227 unidades. O rótulo do cronômetro media aproximadamente 272 unidades e invadia o retângulo do rótulo de velocidade em 19. Desempenho e Percurso GPS também cruzavam os limites entre métricas. A auditoria encontrou ainda colisão entre título e subtítulo em Intervalados.
