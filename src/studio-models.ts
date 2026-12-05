@@ -1,4 +1,5 @@
 import { isCharacter, type Character } from './character.ts'
+import { shotStyleDefaults } from './interval-art.ts'
 import type { ExportFormat } from './export-engine.ts'
 import { defaultPhotoAdjustments, isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
 import { accentColors, compatibleTextColors, isAppearance, isRouteAppearance, type Appearance, type EditorState, type MetricKey, type RouteAppearance } from './studio-config.ts'
@@ -17,8 +18,11 @@ type Style = {
 }
 export type SavedModel = { id: string; name: string; style: Style }
 
-function appearanceOf({ template, accentColor, textColor, mode, layout, visibility }: Appearance): Appearance {
-  return { template, accentColor, textColor, mode, layout, visibility: {
+function appearanceOf({ template, accentColor, textColor, mode, layout, visibility, preset, shots }: Appearance): Appearance {
+  return { template, accentColor, textColor, mode, layout, ...(preset ? { preset } : {}),
+    ...(shots ? { shots: {
+      detail: shots.detail ?? shotStyleDefaults.detail, distances: shots.distances, summary: shots.summary, background: shots.background,
+    } } : {}), visibility: {
     distance: visibility.distance, duration: visibility.duration, pace: visibility.pace,
     heartRate: visibility.heartRate, elevation: visibility.elevation,
   } }

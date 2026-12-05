@@ -1,5 +1,30 @@
 # Progresso do RUNLAB
 
+## Etapa 5C — Prompt 13
+
+A linha de base `d9814f8` incluía o Prompt 12 e passou com 166 testes, lint, tipos e build. A biblioteca foi implementada primeiro, com seis layouts e as configurações visuais do editor. A opção Percurso GPS usa somente GPS importado. A opção Intervalados exige uma seleção com métricas por tiro. Rascunhos antigos sem essa lista continuam recuperáveis, e o gráfico exige selecionar os tiros novamente nesses casos.
+
+As barras usam metros divididos por segundos, com o mais rápido ocupando a largura disponível. Uma base visual de 10% mantém a barra mínima sem inverter a ordem. O rodapé divide a soma de segundos pela soma de quilômetros. Correções manuais entram no gráfico nas posições originais da seleção. O SVG é compartilhado pela prévia e exportação. Acima de 20 tiros, a UI permite exportar cada página com a mesma escala e resumo global.
+
+Os gestos usam Pointer Events, a matriz da prévia e o mesmo cálculo de posicionamento do SVG e MP4. A captura começa na área do personagem e permite acrescentar um segundo dedo na composição durante o gesto. Posição normalizada e escala são limitadas à área útil e gravadas em uma operação de histórico. A animação mantém sua fase e a borda de seleção existe somente na prévia. Os modelos pessoais guardam o estilo do gráfico e a geometria do personagem, sem copiar as séries de tiros.
+
+| Verificação | Evidência |
+| --- | --- |
+| Biblioteca | Seis miniaturas, aplicação e preservação das métricas em Chromium. GPS real é exigido para o layout Percurso GPS. |
+| Gráfico | Testes de 1, 3, 6, 10, 15 e 20 tiros, página extra, proporções, pace combinado e repetições corrigidas. Chromium exercitou criação com dez tiros, fundo claro, distância individual e PNG nos três formatos. |
+| Gestos | Arraste e pinça de aumento e redução nos três personagens em Chromium com toque em 360/390 px. Arraste com mouse em 768/1280 px. Testes conferiram animação, proporção, limites, restauração por modelo, rolagem fora do personagem e métricas preservadas. |
+| Exportação e regressão | A posição do personagem foi conferida por pixels dos arquivos PNG e MP4. A suíte, lint, tipos, build e regressão de Wheel Picker/figurinhas dos tiros foram executados. |
+
+Android e iOS em aparelhos físicos aguardam teste manual na prévia. O suporte a gravação MP4 segue condicionado ao encoder local do navegador.
+
+### Validação para envio ao GitHub — 05/12/2026
+
+Os 172 testes automatizados passaram, sem falhas ou casos ignorados. ESLint, TypeScript e build também passaram. O Vite emitiu avisos de empacotamento sobre a diretiva `use client` do React Router.
+
+No Chromium com dados sintéticos, a revalidação cobriu FIT e TCX, intervalados e correções via Wheel Picker, os seis layouts, modelos personalizados e PNG Story, Feed e transparente. Em 360/390 px, o toque emulado confirmou arraste e pinça em corrida, ciclismo e musculação com as métricas preservadas. Em 768/1280 px, foi conferido o arraste com mouse. O PNG e o MP4 foram conferidos por pixels na posição do personagem, e um quadro do MP4 H.264 Feed confirmou a cor da barra do gráfico na posição esperada. O único erro de console encontrado foi o 404 preexistente do favicon.
+
+O rascunho recuperado em 390 px manteve os dez tiros e o pace individual. O roadmap registra o Prompt 14 (Multiesportes) e o Prompt 15 (Contas opcionais e histórico) como próximos trabalhos.
+
 ## Etapa 5A — validação intermediária do Prompt 12
 
 A linha de base `0ddb3ec` incluiu os Prompts 11.1–11.3 e passou com 160 testes, lint e build. A 5A passou com 163 testes, lint e build antes de iniciar a 5B. No Chromium, os três personagens animaram em 360, 390, 768 e 1280 px. Foram exercitados cor, tamanho, posição, visibilidade, PNG transparente, falha simulada, ausência de codec, cancelamento e encerramento das trilhas e do Canvas. Com foto e GPS sintéticos, o ffprobe confirmou H.264 em MP4 1080 × 1920 (4,01 s) e 1080 × 1350 (4,00 s). A gravação é local e requer suporte real a MediaRecorder MP4 H.264 e captura do Canvas. Navegadores em aparelhos físicos e importação pelo Instagram ainda não foram verificados.
@@ -22,7 +47,7 @@ A biblioteca usa uma lista versionada e validada no localStorage, com até 30 mo
 | T39–T49 | Editor manual, FIT/TCX, gráficos, parciais, intervalados, Wheel Picker, rota, privacidade e PNG exercitados em testes unitários e Chromium. |
 | T50–T52 | Desfazer/refazer, 166 testes, lint, tipos e build aprovados. |
 
-Os testes de interface usaram Chromium com viewports emulados, e dados sintéticos. Chrome Android, Samsung Internet, Safari iOS em aparelhos e o Instagram ficam pendentes. A Etapa 5C está apenas no roadmap.
+Os testes de interface usaram Chromium com viewports emulados e dados sintéticos. Chrome Android, Samsung Internet, Safari iOS em aparelhos e o Instagram ficam pendentes.
 
 **Etapa 1 — Interface visual e fundação. Status: em validação.**
 

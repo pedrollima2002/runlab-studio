@@ -44,6 +44,9 @@ import { characterNames, defaultCharacter, type CharacterKind } from './characte
 import { renderVideo, videoMimeType } from './video-export.ts'
 import { ModelLibrary } from './model-library.tsx'
 import { applyModelStyle } from './studio-models.ts'
+import { applyReadyModel, readyModels } from './ready-models.ts'
+import { ReadyLibrary } from './ready-library.tsx'
+import { layoutShots, shotStyleDefaults, type ShotStyle } from './interval-art.ts'
 
 const metricLabels: Record<MetricKey, string> = {
   distance: 'Distância',
@@ -77,8 +80,10 @@ function loadDraftStartup(): DraftStartup {
   }
 }
 
-function Group({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
-  return <details className="panel" open={open}>
+function Group({ title, children, open = false, onToggle }: {
+  title: string; children: ReactNode; open?: boolean; onToggle?: (expanded: boolean) => void
+}) {
+  return <details className="panel" open={open} onToggle={event => onToggle?.(event.currentTarget.open)}>
     <summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary>
     <div className="group-body">{children}</div>
   </details>
@@ -97,6 +102,8 @@ export function Studio() {
     ? 'A atividade importada era temporária e não pôde ser recuperada após a atualização. Importe o arquivo novamente em Análises ou recupere um rascunho salvo com sua autorização.'
     : draftStartup.message)
   const [visibilityMessage, setVisibilityMessage] = useState('')
+  const [shotPage, setShotPage] = useState(0)
+  const [readyExpanded, setReadyExpanded] = useState(false)
   const [exportStatus, setExportStatus] = useState<ExportStatus>({ state: 'idle', message: '' })
   const videoAbort = useRef<AbortController | null>(null)
   const [supportsVideo] = useState(() => Boolean(videoMimeType()))
@@ -174,6 +181,9 @@ export function Studio() {
   const availableMetrics: MetricKey[] = ['distance', 'duration', 'pace']
   if (heartRate && heartRateValid) availableMetrics.push('heartRate')
   if (elevation && elevationValid) availableMetrics.push('elevation')
+  const shots = importedProvenance?.reference.intervalShots
+  const shotLayout = layoutShots(shots ?? [], shotPage)
+  const shotStyle = appearance.shots ?? shotStyleDefaults
 
   const durationStickerLabel = hasIntervalCorrections ? 'Tempo dos tiros' : importedProvenance?.reference.durationBasis === 'timer'
     ? 'Tempo de cronômetro'
@@ -189,10 +199,12 @@ export function Studio() {
   ]
 
   const stickerData: StickerData = {
+    shots,
+    shotPage,
     character,
     title: activity.title.trim() || 'Sua corrida',
     date: formatActivityDate(activity.date),
-    metrics: allMetrics.filter((metric) => appearance.visibility[metric.key]),
+    metrics: allMetrics.filter((metric) => appearance.visibility[metric.key] && (!appearance.preset || metric.value !== '—')),
     ...(importedProvenance
       ? { route: sessionRoute && routeDrawing ? { drawing: routeDrawing, appearance: routeAppearance } : null }
       : {}),
@@ -458,7 +470,7 @@ export function Studio() {
   }
 
   function confirmRoutePrivacy(): boolean {
-    if (!sessionRoute || !routeDrawing?.paths.length || !routeAppearance.visible) return true
+    if ((appearance.preset && appearance.preset !== 'route') || !sessionRoute || !routeDrawing?.paths.length || !routeAppearance.visible) return true
     const key = 'runlab-studio:gps-privacy-warning-seen'
     try {
       if (window.sessionStorage.getItem(key) === '1') return true
@@ -488,6 +500,10 @@ export function Studio() {
           onPointerUp={endPhotoDrag}
         >
           <Sticker
+            characterEditor={exportStatus.state !== 'processing' ? {
+              onMove: position => dispatchHistory({ type: 'character-gesture', position }),
+              onEnd: endTyping,
+            } : undefined}
             appearance={{ ...appearance, mode: exportFormat === 'transparent' ? 'transparent' : 'full' }}
             data={stickerData}
             format={exportFormat}
@@ -496,7 +512,8 @@ export function Studio() {
             template={appearance.template}
           />
         </div>
-        <p aria-live="polite">{appearance.template} · {exportFormatDetails[exportFormat].description}{photoAsset && exportFormat === 'transparent' ? ' · a foto fica preservada, mas não entra neste PNG' : ''}</p>
+        <p aria-live="polite">{appearance.preset ? readyModels[appearance.preset].name : appearance.template} · {exportFormatDetails[exportFormat].description}{photoAsset && exportFormat === 'transparent' ? ' · a foto fica preservada, mas não entra neste PNG' : ''}</p>
+        {character?.visible && <p className="field-help">Arraste o personagem ou use dois dedos para redimensioná-lo.</p>}
       </aside>
 
       <div className="controls" aria-label="Controles do estúdio">
@@ -769,7 +786,10 @@ export function Studio() {
               aria-pressed={appearance.template === template}
               className={appearance.template === template ? 'current-template' : ''}
               key={template}
-              onClick={() => updateAppearance(selectTemplate(appearance, template))}
+              onClick={() => updateAppearance({
+                ...selectTemplate(appearance, template),
+                ...(appearance.preset === 'intervals' ? { shots: { ...shotStyle, background: 'template' } } : {}),
+              })}
               type="button"
             >
               <span className={`sample sample-${template.toLowerCase()}`} aria-hidden="true"><span>10,00</span></span>{template}
@@ -816,6 +836,43 @@ export function Studio() {
             </fieldset>
           </div>
         </Group>
+
+        <Group title="Modelos prontos" open={readyExpanded} onToggle={setReadyExpanded}>
+          {readyExpanded && <ReadyLibrary appearance={appearance} data={{ ...stickerData, shotPage: 0, metrics: allMetrics.filter(metric => metric.value !== '—') }} available={availableMetrics}
+            routeAvailable={Boolean(routeDrawing?.paths.length)} intervalsAvailable={shotLayout.count > 0}
+            onApply={preset => { setShotPage(0); dispatchHistory({ type: 'update', next: applyReadyModel(history.present, preset, availableMetrics) }) }}
+            onReset={() => updateAppearance({ ...appearance, preset: undefined })} />}
+        </Group>
+
+        {appearance.preset === 'intervals' && <Group title="Gráfico de tiros" open>
+          <p className="field-help">O gráfico e os totais usam os tiros selecionados em Análises. A cor de destaque define as barras.</p>
+          <div className="field-grid">
+            <label className="field">Estilo do gráfico
+              <select aria-label="Estilo do gráfico" value={shotStyle.detail ? 'detailed' : 'compact'} onChange={event => updateAppearance({
+                ...appearance, shots: { ...shotStyle, detail: event.target.value === 'detailed' },
+              })}><option value="compact">Compacto</option><option value="detailed">Detalhado</option></select>
+            </label>
+            <label className="field">Fundo do gráfico
+              <select aria-label="Fundo do gráfico" value={shotStyle.background} onChange={event => {
+                const background = event.target.value as ShotStyle['background']
+                const styled = background === 'template' ? appearance : selectTemplate(appearance, background === 'paper' ? 'Clean' : 'Performance')
+                updateAppearance({ ...styled, shots: { ...shotStyle, background } })
+              }}><option value="template">Do template</option><option value="ink">Escuro</option><option value="paper">Claro</option></select>
+            </label>
+            {(['distances', 'summary'] as const).map(key => <label className="save-toggle" key={key}>
+              <input type="checkbox" checked={shotStyle[key]} onChange={event => updateAppearance({
+                ...appearance, shots: { ...shotStyle, [key]: event.target.checked },
+              })} /> {key === 'distances' ? 'Mostrar distância por tiro' : 'Mostrar resumo da seleção'}
+            </label>)}
+          </div>
+          {shotLayout.pages > 1 && <label className="field">Página do gráfico
+            <select aria-label="Página do gráfico" value={shotLayout.page} onChange={event => setShotPage(Number(event.target.value))}>
+              {Array.from({ length: shotLayout.pages }, (_, index) => <option key={index} value={index}>{index + 1} de {shotLayout.pages}</option>)}
+            </select>
+            <span className="field-help">Exporte uma página por vez. O resumo corresponde à seleção completa.</span>
+          </label>}
+          {!shotLayout.count && <p className="field-help">Abra Análises e crie uma figurinha dos tiros para preencher este gráfico.</p>}
+        </Group>}
 
         <Group title="Modelos personalizados">
           <ModelLibrary state={history.present} format={exportFormat} disabled={exportStatus.state === 'processing'} onApply={model => {

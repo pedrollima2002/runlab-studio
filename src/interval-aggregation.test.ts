@@ -38,6 +38,10 @@ test('11.3 soma correções sucessivas sem alterar as janelas medidas e transfer
   const studio = adaptActivityToStudio(activity, createDefaultEditorState(), totals)
   assert.equal(studio.activity.duration, '4:48')
   assert.ok(studio.provenance.kind === 'imported' && studio.provenance.reference.manuallyCorrectedIntervals)
+  assert.deepEqual(studio.provenance.reference.intervalShots, [
+    { meters: 400, seconds: 108, corrected: true },
+    { meters: 600, seconds: 180, corrected: true },
+  ])
 })
 async function sixIntervals(uncoveredSecond?: number) {
   const activity = await parseFitActivity(distanceFreeFitFixture(uncoveredSecond).buffer, 'sintetico.fit')

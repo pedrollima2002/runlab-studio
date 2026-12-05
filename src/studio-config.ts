@@ -1,5 +1,8 @@
 import { isCharacter, type Character } from './character.ts'
 import { isPhotoAdjustments, type PhotoAdjustments } from './photo.ts'
+import { isReadyModel, type ReadyModel } from './ready-models.ts'
+import { isShot, isShotStyle, type Shot, type ShotStyle } from './interval-art.ts'
+import type { CharacterPosition } from './character-gesture.ts'
 
 export const templates = ['Minimal', 'Performance', 'Clean'] as const
 export type Template = typeof templates[number]
@@ -20,6 +23,7 @@ export type ActivityData = {
 
 export type ImportedActivityReference = {
   intervalRepetitions?: number
+  intervalShots?: Shot[]
   estimatedIntervalDistance?: boolean
   manuallyCorrectedIntervals?: boolean
   format: 'fit' | 'tcx'
@@ -42,6 +46,8 @@ export type ActivityProvenance =
 export type MetricVisibility = Record<MetricKey, boolean>
 
 export type Appearance = {
+  preset?: ReadyModel
+  shots?: ShotStyle
   template: Template
   accentColor: AccentColor
   textColor: TextColor
@@ -80,6 +86,7 @@ export type EditorHistory = {
 
 export type HistoryAction =
   | { type: 'update'; next: EditorState; group?: string }
+  | { type: 'character-gesture'; position: CharacterPosition }
   | { type: 'end-group' }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -182,6 +189,13 @@ function editorStatesEqual(first: EditorState, second: EditorState): boolean {
 }
 
 export function editorHistoryReducer(history: EditorHistory, action: HistoryAction): EditorHistory {
+  if (action.type === 'character-gesture') {
+    if (!history.present.character) return history
+    const { x, y, size } = action.position
+    return editorHistoryReducer(history, { type: 'update', group: 'character-gesture', next: {
+      ...history.present, character: { ...history.present.character, x, y, size },
+    } })
+  }
   if (action.type === 'end-group') {
     return history.activeGroup === null ? history : { ...history, activeGroup: null }
   }
@@ -250,6 +264,8 @@ export function isAppearance(value: unknown): value is Appearance {
   const visibility = value.visibility
   const metricKeys: MetricKey[] = ['distance', 'duration', 'pace', 'heartRate', 'elevation']
   return templates.includes(value.template as Template)
+    && (value.preset === undefined || isReadyModel(value.preset))
+    && (value.shots === undefined || isShotStyle(value.shots))
     && Object.hasOwn(accentColors, value.accentColor as PropertyKey)
     && Object.hasOwn(textColors, value.textColor as PropertyKey)
     && ['centered', 'left', 'featured'].includes(value.layout as string)
@@ -280,6 +296,7 @@ function isProvenance(value: unknown): value is ActivityProvenance {
     && isRecord(reference)
     && (reference.format === 'fit' || reference.format === 'tcx')
     && (reference.intervalRepetitions === undefined || (typeof reference.intervalRepetitions === 'number' && Number.isSafeInteger(reference.intervalRepetitions) && reference.intervalRepetitions > 0))
+    && (reference.intervalShots === undefined || (Array.isArray(reference.intervalShots) && reference.intervalShots.length <= 2000 && reference.intervalShots.every(isShot)))
     && (reference.estimatedIntervalDistance === undefined || typeof reference.estimatedIntervalDistance === 'boolean')
     && (reference.manuallyCorrectedIntervals === undefined || typeof reference.manuallyCorrectedIntervals === 'boolean')
     && (reference.durationBasis === 'timer' || reference.durationBasis === 'elapsed')
@@ -313,7 +330,7 @@ export function serializeDraft(state: EditorState): string {
 }
 
 export function parseDraft(raw: string): DraftParseResult {
-  if (raw.length > 20_000) return { ok: false, reason: 'O rascunho salvo excede o tamanho permitido.' }
+  if (raw.length > 200_000) return { ok: false, reason: 'O rascunho salvo excede o tamanho permitido.' }
 
   try {
     const parsed: unknown = JSON.parse(raw)

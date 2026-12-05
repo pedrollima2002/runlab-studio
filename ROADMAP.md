@@ -79,13 +79,23 @@
 - [x] 5A — Personagem animado e exportação MP4 H.264 em navegadores com suporte local.
 - [x] 5B — Biblioteca local de modelos visuais editáveis, incluindo configuração de animação.
 - [ ] Validar vídeo e biblioteca em aparelhos reais, além da publicação manual de vídeo no Instagram.
-- [ ] 5C — Biblioteca de figurinhas pré-definidas, inspirada na facilidade de uso do Strava, com layouts originais do RUNLAB.
-- [ ] 5C — Figurinha de intervalados com gráfico horizontal de barras, uma barra por tiro, comprimento proporcional à velocidade ou ao desempenho relativo e pace individual exibido ao lado.
+- [x] 5C — Biblioteca de figurinhas pré-definidas com seis layouts originais do RUNLAB.
+- [x] 5C — Figurinha de intervalados com gráfico horizontal, comparação por velocidade e pace individual.
+- [x] 5C — Arraste e pinça nos personagens, com posição e escala compartilhadas por prévia, PNG, MP4 e modelos pessoais.
+- [ ] Validar a prévia da 5C em aparelhos Android e iOS e aprovar a publicação.
 
-## Etapas posteriores — contas, histórico, evolução e IA
+## Próximos prompts
+
+- [ ] Prompt 14 — Multiesportes.
+- [ ] Prompt 15 — Contas opcionais e histórico.
+
+### Escopo do Prompt 15
 
 - [ ] Adicionar Supabase Auth opcional e salvar atividades com autorização.
 - [ ] Implementar histórico, comparação contextualizada, RLS, logout e exclusão.
+
+## Etapas posteriores — evolução e IA
+
 - [ ] Adicionar API de IA opcional em backend seguro com limites e alternativa em caso de indisponibilidade.
 - [ ] Validar segurança e implantação.
 

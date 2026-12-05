@@ -112,6 +112,10 @@ button:disabled, fieldset:disabled { cursor: default; color: var(--muted); }
 .sticker-clean .photo-gradient { background: linear-gradient(to bottom, rgb(255 250 242 / var(--photo-gradient-top, 0)), rgb(255 250 242 / var(--photo-gradient-middle, 0)) 48%, rgb(255 250 242 / var(--photo-gradient-bottom, 0))); }
 .sticker-composition { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
 .sticker-composition svg { display: block; width: 100%; height: 100%; }
+.character-handle { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; user-select: none; }
+.character-handle rect { pointer-events: all; cursor: grab; }
+.character-handle[data-active] { pointer-events: all; cursor: grabbing; }
+.model-card .sticker-format-feed, .model-card .sticker-format-transparent { aspect-ratio: 4 / 5; }
 .safe-area-guide { position: absolute; z-index: 2; inset: 6% 7%; border: 1px dashed rgb(255 255 255 / .42); border-radius: .45rem; pointer-events: none; box-shadow: 0 0 0 1px rgb(0 0 0 / .16); }
 .preview-output-story .safe-area-guide { inset-block: 11%; }
 .home-models .sticker-brand { padding: .35rem; font-size: .5rem; }
@@ -275,6 +279,8 @@ details[open] > summary svg { transform: rotate(180deg); }
 .model-card .sticker { width: min(100%, 7.5rem); justify-self: center; }
 .model-card .sticker-composition { position: absolute; inset: 0; }
 .model-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ready-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.ready-grid .button[aria-pressed="true"] { border-color: var(--accent); }
 .interval-correction-dialog { width: min(calc(100% - 24px), 27rem); max-height: calc(100dvh - 24px); margin: auto; padding: 1rem; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--edge); border-radius: 1rem; color: inherit; background: #161b22; }
 .interval-correction-dialog[open] { display: grid; gap: .65rem; }
 .interval-correction-dialog::backdrop { background: #080a0cbb; }
