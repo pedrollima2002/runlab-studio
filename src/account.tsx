@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import type { Session } from '@supabase/supabase-js'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { cloudError, cloudUnavailableText, supabase } from './supabase.ts'
+import { signupEmailFeedback } from './cloud-errors.ts'
 
 type AccountState = { session: Session | null; ready: boolean; recovery: boolean }
 type AccountValue = AccountState & { completeRecovery: () => void }
@@ -62,7 +63,7 @@ export function Login() {
         const result = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: location.origin + '/entrar' } })
         if (result.error) throw result.error
         if (result.data.session) navigate('/perfil')
-        else setFeedback('Confira seu e-mail. Se houver uma confirmação pendente, abra o link neste navegador para ativar a conta.')
+        else setFeedback(signupEmailFeedback)
       } else {
         const result = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (result.error) throw result.error
