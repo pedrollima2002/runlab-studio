@@ -7,3 +7,14 @@ export function isPublicBrowserKey(value: string) {
     return false
   }
 }
+
+export function isPublicSupabaseUrl(endpoint: string) {
+  try {
+    const url = new URL(endpoint)
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    return !url.username && !url.password && !url.search && !url.hash
+      && (url.protocol === 'https:' || (local && url.protocol === 'http:'))
+  } catch {
+    return false
+  }
+}

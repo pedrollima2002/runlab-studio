@@ -1,5 +1,15 @@
 # Progresso do RUNLAB
 
+## Etapa 6B — auditoria final
+
+**Confirmado pelo responsável em produção.** Cadastro e login no site oficial, importação de corrida, salvamento no histórico, persistência após logout e novo login, e sincronização das mesmas informações do computador para um celular Samsung. Também confirmou a execução manual da migration e RLS ativa em `profiles`, `activities` e `visual_models`.
+
+**Automação local.** `npm run test:accounts` executou a migration revisada e a suíte SQL em um banco novo, com GoTrue e PostgREST reais. O Chromium passou em 360, 390, 768 e 1280 px. Duas contas descartáveis testaram cadastro, confirmação e recuperação de senha, credenciais inválidas, cadastro repetido, sessão após recarga, logout, histórico com as três modalidades, cópia e sincronização de modelos entre contextos, renomeação, duplicação, atualização e exclusão. Consultas, edições e exclusões entre contas não atingiram registros de terceiros, no SQL e pela API. A exclusão de conta passou por cancelamento e confirmação, e o SQL verificou a remoção em cascata. Foram exercitados conflito de nome, armazenamento local bloqueado, falhas de gravação e sincronização, erros simulados de sessão expirada e excesso de tentativas, e exportação PNG de visitante com a internet desligada.
+
+**Regressão e segurança.** Passaram 184 testes, ESLint, TypeScript, build, a matriz visual do Chromium e as regressões multiesportes, FIT/TCX, intervalados e exportações. O build recusou uma chave administrativa de teste e uma URL com parâmetro sigiloso. O `npm audit` ficou sem alertas após atualizar `cross-spawn` e `minimatch`, dependências de desenvolvimento.
+
+**Pendências hospedadas.** O acesso aos painéis e à API de gerenciamento estava indisponível no ambiente da auditoria. O histórico remoto da migration e a configuração de SMTP para usuários públicos permanecem sem verificação independente. A procedure de reparo registraria `202612050001` como aplicada, após comparar o esquema e confirmar que a versão está ausente. Não foi efetuada alteração remota no Supabase.
+
 ## Correção visual dos modelos prontos — 05/12/2026
 
 Reprodução no Clássico com um FIT sintético de ciclismo em 390 px. Com 23,89 km, 1:14:27 de cronômetro, 19,25 km/h, 124 bpm e 195 m de subida, o SVG antigo separava os centros das quatro métricas por 227 unidades. O rótulo do cronômetro media aproximadamente 272 unidades e invadia o retângulo do rótulo de velocidade em 19. Desempenho e Percurso GPS também cruzavam os limites entre métricas. A auditoria encontrou ainda colisão entre título e subtítulo em Intervalados.

@@ -17,6 +17,10 @@ insert into public.visual_models(id,name,style) values ('modelo-a','Visual de A'
 
 do $$
 begin
+  update public.profiles set display_name = 'Pessoa A revisada';
+  if not found then raise exception 'A não conseguiu editar o próprio perfil'; end if;
+  update public.activities set title = 'Corrida A revisada' where id = '10000000-0000-4000-8000-000000000001';
+  if not found then raise exception 'A não conseguiu editar sua própria atividade'; end if;
   if (select count(*) from public.activities) <> 2 then raise exception 'A não consegue ler os próprios registros'; end if;
   if not exists (select 1 from public.visual_models where id = 'modelo-a') then raise exception 'A não vê o próprio modelo'; end if;
   update public.visual_models set name = 'Atualizado' where id = 'modelo-a' and revision = 1;
@@ -53,6 +57,10 @@ begin
   if found then raise exception 'B editou atividade de A'; end if;
   delete from public.activities where id = '10000000-0000-4000-8000-000000000001';
   if found then raise exception 'B excluiu atividade de A'; end if;
+  update public.profiles set display_name = 'B' where owner_id = 'a0000000-0000-4000-8000-000000000001';
+  if found then raise exception 'B editou perfil de A'; end if;
+  delete from public.profiles where owner_id = 'a0000000-0000-4000-8000-000000000001';
+  if found then raise exception 'B excluiu perfil de A'; end if;
   update public.visual_models set name = 'B' where id = 'modelo-a';
   if found then raise exception 'B editou modelo de A'; end if;
   delete from public.visual_models where id = 'modelo-a';
@@ -98,9 +106,16 @@ select set_config('request.jwt.claim.sub', 'a0000000-0000-4000-8000-000000000001
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
 do $$
+declare
+  saved_style jsonb;
 begin
   if (select count(*) from public.activities) <> 2
     or (select count(*) from public.visual_models) <> 1 then raise exception 'os dados de A foram alterados por B'; end if;
+  delete from public.activities where id = '10000000-0000-4000-8000-000000000002';
+  if not found then raise exception 'A não conseguiu excluir sua própria atividade'; end if;
+  delete from public.visual_models where id = 'modelo-a' returning style into saved_style;
+  if not found then raise exception 'A não conseguiu excluir seu próprio modelo'; end if;
+  insert into public.visual_models(id,name,style) values ('cascade-a', 'Modelo que deve desaparecer', saved_style);
   perform public.delete_own_runlab_account();
 end
 $$;

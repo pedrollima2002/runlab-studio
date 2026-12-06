@@ -53,3 +53,16 @@ jobs:
           docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/postgres_bootstrap.sql
           docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/202612050001_runlab_accounts.sql
           docker exec -i "$RUNLAB_TEST_POSTGRES" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/owner_isolation.sql
+
+  account-flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:accounts
