@@ -205,6 +205,24 @@ Em **Modelos na conta**, salve a edição visual atual ou escolha quais estilos 
 
 Os registros pertencem a identidades em `auth.users`. A migration versionada cria tabelas, índices, validações, funções e políticas em uma transação. Exercícios e séries ficam no documento de métricas da atividade. A função de exclusão em cascata só remove dados quando a própria conta autenticada solicita a exclusão pelo aplicativo.
 
+#### Regularizar uma migration já executada no SQL Editor
+
+No projeto de produção, a criação das três tabelas por SQL Editor foi confirmada pelo responsável. Revise primeiro o projeto na opção **Project Settings → General** e execute a consulta de ativação em **SQL Editor**. No checkout descartável vinculado ao mesmo **Project Reference**, confira também os índices, funções, vínculos e políticas com:
+
+```sh
+supabase migration list --linked
+supabase db diff --linked --schema public
+```
+
+Se `202612050001` já aparecer no histórico remoto, a versão está registrada. Se estiver ausente e o esquema RUNLAB corresponder à migration, use o comando oficial de reparo do histórico e confira o resultado:
+
+```sh
+supabase migration repair 202612050001 --status applied --linked
+supabase migration list --linked
+```
+
+O reparo registra a versão sem executar o SQL da migration novamente. Se houver divergência no esquema, revise essa diferença antes de registrar a versão. [Referência da CLI](https://supabase.com/docs/reference/cli/supabase-migration-repair)
+
 #### Autenticação e deploy
 
 Em **Authentication → URL Configuration**, use `https://runlab-studio.vercel.app` como **Site URL** e adicione estas duas entradas em **Redirect URLs**:
@@ -212,7 +230,7 @@ Em **Authentication → URL Configuration**, use `https://runlab-studio.vercel.a
 - `https://runlab-studio.vercel.app/entrar` para confirmação de cadastro.
 - `https://runlab-studio.vercel.app/entrar?recuperar=1` para recuperação de senha.
 
-Habilite o provedor **Email**, o cadastro e **Confirm email**. Configure SMTP próprio para entregar e-mails a usuários do site e teste a entrega. Abra os links de cadastro e recuperação no mesmo navegador e perfil que iniciou a operação, pois a aplicação usa PKCE.
+Habilite o provedor **Email**, o cadastro e **Confirm email**. Para abrir o cadastro ao público, confirme o SMTP próprio em **Authentication → Emails → SMTP Settings**. O serviço padrão limita os destinatários a endereços da equipe do projeto. Se o SMTP for alterado, confira a entrega com um e-mail controlado por você e abra o link de recuperação recebido. Abra os links de cadastro e recuperação no mesmo navegador e perfil que iniciou a operação, pois a aplicação usa PKCE.
 
 Na Vercel, verifique `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente **Production**. Use a URL HTTPS e a chave pública publishable ou anon do mesmo projeto. O build recusa chaves de servidor nesse campo. Se as variáveis foram adicionadas ou alteradas depois do último build, faça **Redeploy** do deployment **Production** da `main`. O Vite incorpora esses valores no build.
 
@@ -226,4 +244,13 @@ Para validar em uma prévia, use as mesmas duas variáveis no ambiente **Preview
 
 O teste automatizado [owner_isolation.sql](supabase/tests/owner_isolation.sql) verifica no PostgreSQL o bloqueio de leitura, edição e exclusão entre duas contas e o bloqueio anônimo. Rode-o somente em um banco de teste inicializado com a migration. Ele insere registros sintéticos em uma transação e executa rollback.
 
-A Etapa 6B depende do aceite no Supabase hospedado. As próximas integrações planejadas são Strava e IA.
+O responsável já aprovou em produção cadastro, login, salvamento de corrida, persistência após logout e sincronização entre computador e Samsung. A verificação da configuração de e-mail para o público e do histórico remoto da migration continua pendente.
+
+#### Testes isolados de contas
+
+```sh
+npx playwright-core install chromium
+npm run test:accounts
+```
+
+A suíte usa Docker Compose para iniciar PostgreSQL, GoTrue, PostgREST e uma caixa de e-mail local descartáveis. Os testes usam contas sintéticas com `example.test`, um segredo efêmero gerado pelo script e conexões em loopback. Nenhuma credencial hospedada é necessária. Para usar outro Chromium instalado, configure `CHROMIUM_PATH`.

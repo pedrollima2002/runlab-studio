@@ -89,8 +89,9 @@
 - [x] 6A — Corrida, ciclismo e musculação no Estúdio, análises de ciclismo e exportações multiesportes.
 - [x] 6B — Conta opcional, perfil, salvamento explícito de atividades, histórico, evolução e modelos sincronizados.
 - [x] Exercitar políticas RLS e fluxo de contas em ambiente local.
-- [ ] Configurar Supabase para Preview na Vercel e validar os fluxos no ambiente hospedado.
-- [ ] Validar em aparelhos Android e iOS e aprovar a integração à `main`.
+- [x] Produção — responsável aprovou cadastro, login, corrida persistida após nova sessão e sincronização entre computador e Samsung.
+- [ ] Conferir equivalência do esquema hospedado e registrar a migration `202612050001` no histórico remoto, se ainda ausente.
+- [ ] Confirmar configuração de SMTP para o público. O aceite manual já obtido cobre as operações de conta e histórico acima.
 
 ## Etapas posteriores — Strava e IA
 

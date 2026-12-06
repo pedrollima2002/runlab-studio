@@ -1,11 +1,14 @@
 # Progresso do RUNLAB
 
-## Etapa 6B — preparação para ativação hospedada
+## Etapa 6B — auditoria final
 
-Foi revisada a versão da `main` em `4d85d5f`. O frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e faz confirmação de cadastro e recuperação com PKCE. A migration única `202612050001_runlab_accounts.sql` foi aplicada em banco PostgreSQL local limpo. A consulta de ativação confirmou as três tabelas, RLS habilitada, ausência de privilégios anônimos e as três políticas por proprietário. A suíte de isolamento passou.
+**Confirmado pelo responsável em produção.** Cadastro e login no site oficial, importação de corrida, salvamento no histórico, persistência após logout e novo login, e sincronização das mesmas informações do computador para um celular Samsung. Também confirmou a execução manual da migration e RLS ativa em `profiles`, `activities` e `visual_models`.
 
-O Chromium passou pelos fluxos de confirmação por e-mail, recuperação, login, logout, histórico, modelos sincronizados e isolamento entre duas contas em GoTrue, PostgREST e PostgreSQL locais. Passaram 181 testes, lint, TypeScript e build. A aplicação da migration e a validação ponta a ponta no projeto Supabase hospedado continuam pendentes.
+**Automação local.** `npm run test:accounts` executou a migration revisada e a suíte SQL em um banco novo, com GoTrue e PostgREST reais. O Chromium passou em 360, 390, 768 e 1280 px. Duas contas descartáveis testaram cadastro, confirmação e recuperação de senha, credenciais inválidas, cadastro repetido, sessão após recarga, logout, histórico com as três modalidades, cópia e sincronização de modelos entre contextos, renomeação, duplicação, atualização e exclusão. Consultas, edições e exclusões entre contas não atingiram registros de terceiros, no SQL e pela API. A exclusão de conta passou por cancelamento e confirmação, e o SQL verificou a remoção em cascata. Foram exercitados conflito de nome, armazenamento local bloqueado, falhas de gravação e sincronização, erros simulados de sessão expirada e excesso de tentativas, e exportação PNG de visitante com a internet desligada.
 
+**Regressão e segurança.** Passaram 184 testes, ESLint, TypeScript, build, a matriz visual do Chromium e as regressões multiesportes, FIT/TCX, intervalados e exportações. O build recusou uma chave administrativa de teste e uma URL com parâmetro sigiloso. O `npm audit` ficou sem alertas após atualizar `cross-spawn` e `minimatch`, dependências de desenvolvimento.
+
+**Pendências hospedadas.** O acesso aos painéis e à API de gerenciamento estava indisponível no ambiente da auditoria. O histórico remoto da migration e a configuração de SMTP para usuários públicos permanecem sem verificação independente. A procedure de reparo registraria `202612050001` como aplicada, após comparar o esquema e confirmar que a versão está ausente. Não foi efetuada alteração remota no Supabase.
 
 ## Correção visual dos modelos prontos — 05/12/2026
 
